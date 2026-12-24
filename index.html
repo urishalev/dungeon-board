@@ -1,0 +1,656 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>לוח המבוך</title>
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;600;800&family=Secular+One&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#1b1622;--panel:#2a2233;--panel2:#352b40;--ink:#f6eddc;--dim:#b9aac4;--gold:#f2b33d;--red:#ef4b4b;--blue:#58a6ff;--line:#4a3d57}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:17px/1.4 Rubik,"Arial Hebrew",Arial,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+#app{height:100%;display:flex;flex-direction:column;transition:transform .4s;padding:env(safe-area-inset-top,0) max(12px,env(safe-area-inset-right,0)) env(safe-area-inset-bottom,0) max(12px,env(safe-area-inset-left,0))}
+#app.rot{transform:rotate(180deg)}
+h1,h2,h3{font-family:"Secular One",Rubik,sans-serif;font-weight:400;margin:0;line-height:1.05}
+h1{font-size:clamp(28px,4vw,44px)}
+h2{font-size:clamp(24px,3vw,34px)}
+button{font:inherit;color:inherit;background:var(--panel2);border:2px solid var(--line);border-radius:14px;min-height:48px;min-width:48px;padding:6px 14px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+button:active{transform:scale(.96)}
+button:disabled{opacity:.35;pointer-events:none}
+button.go{background:var(--gold);color:#2a1a05;border-color:#ffd27a;font-weight:800}
+img.hi{object-fit:cover;object-position:50% 12%;border-radius:12px;border:3px solid var(--c);background:#fff;display:block}
+.seat img.hi{width:120px;height:160px}
+.targets img.hi{height:120px}
+.big img.hi{width:100%;height:100%}
+img.mon{display:block;object-fit:contain;border-radius:12px;border:2px solid #ffffff30;background:radial-gradient(circle at 50% 40%,#8d7da3,#4a3d5c 75%)}
+.big img.mon{width:100%;height:100%}
+.targets button img.mon{flex:none}
+svg.i{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.top{display:flex;align-items:center;gap:10px;padding:10px 0;flex-wrap:wrap}
+.top h1,.top h2{flex:1}
+.top .sub{color:var(--dim);font-size:15px}
+.grow{flex:1;min-height:0}
+/* setup */
+.setup{overflow:auto;padding-bottom:20px}
+.counts{display:flex;gap:10px;margin:14px 0}
+.counts button{font-size:24px;width:64px;height:64px}
+.counts button.on,.cls button.on{background:var(--gold);color:#2a1a05;border-color:#ffd27a}
+.seats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:14px}
+.seat{background:var(--panel);border-radius:20px;padding:14px;border-top:10px solid var(--c)}
+.seat>.spr{margin:0 auto}
+.cls{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.cls button{font-size:16px}
+/* map */
+.map{flex:1;min-height:0;border-radius:24px;background:radial-gradient(ellipse at 50% 40%,var(--m1),var(--m2));position:relative;overflow:hidden}
+.map svg.board{width:100%;height:100%;display:block}
+.node{cursor:pointer}
+.node.dim{opacity:.4}
+.node.reach circle.ring{stroke:var(--gold);stroke-width:6;animation:pulse 1.3s ease-in-out infinite}
+.node.done circle.ring{stroke:var(--gold);stroke-width:4}
+@keyframes pulse{50%{stroke-width:12;stroke-opacity:.5}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.strip{display:flex;gap:10px;padding:10px 0;overflow-x:auto}
+.chip{display:flex;align-items:center;gap:8px;background:var(--panel);border-radius:16px;padding:4px 12px 4px 6px;border-inline-start:8px solid var(--c);min-height:60px;flex:1;min-width:150px}
+.chip .spr{width:50px;height:50px;flex:none}
+.chip b{font-size:24px}
+/* fight */
+.phases{display:flex;gap:6px;flex-wrap:wrap}
+.ph{padding:6px 12px;border-radius:999px;background:var(--panel);color:var(--dim);font-size:15px;display:flex;align-items:center;gap:6px}
+.ph.on{background:var(--ink);color:var(--bg);font-weight:600}
+.round{font-family:"Secular One";font-size:20px;color:var(--gold)}
+.field{flex:1;min-height:0;display:flex;gap:16px;padding-bottom:10px}
+.side{flex:1;display:flex;gap:10px;border-radius:22px;padding:10px}
+.side.h{background:linear-gradient(to left,#2b2a4580,#24203a80)}
+.side.e{background:linear-gradient(to right,#3a202680,#2c1c2580)}
+.map.bg svg.board line{stroke-opacity:.55}
+.col{flex:1;display:flex;flex-direction:column;gap:10px;overflow-y:auto}
+.col h3{font-size:17px;color:var(--dim);text-align:center;display:flex;align-items:center;justify-content:center;gap:6px}
+.card{background:var(--panel);border-radius:18px;padding:8px;display:grid;grid-template-columns:78px minmax(0,1fr);gap:4px 8px;align-items:center;position:relative;border-inline-start:8px solid var(--c,transparent)}
+.card .spr{grid-row:span 3;width:78px;height:78px}
+.card .nm{font-weight:600;font-size:15px;color:var(--dim);display:flex;justify-content:space-between;align-items:center;gap:6px}
+.hp{display:flex;align-items:center;gap:6px;font-size:28px;font-weight:800;background:none;border:0;padding:0;min-height:44px;justify-content:flex-start}
+.hp small{font-size:15px;color:var(--dim);font-weight:400}
+.hp svg.i{color:var(--red);fill:var(--red);width:24px}
+.bar{height:8px;border-radius:9px;background:#00000055;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--red);border-radius:9px;transition:width .3s}
+.tools{display:flex;gap:6px;grid-column:1/-1;flex-wrap:wrap}
+.tools button{min-height:44px;padding:4px 10px;font-size:15px;flex:1}
+.shd{display:inline-flex;align-items:center;gap:3px;background:#1f4a7a;color:#cfe5ff;border-radius:10px;padding:2px 8px;font-weight:800;font-size:17px}
+.shd svg.i{width:18px;height:18px}
+.card.ko{opacity:.75}
+.card.ko .spr{filter:grayscale(1)}
+.zz{position:absolute;top:6px;left:10px;font-family:"Secular One";color:var(--blue);font-size:22px}
+.card.dead{opacity:.3}
+.intent{grid-column:1/-1;background:#00000040;border:2px dashed var(--line);font-size:22px;font-weight:800}
+.intent.atk{background:#5a1d22;border:2px solid var(--red);color:#ffd5d5}
+.intent.def{background:#173a5e;border:2px solid var(--blue);color:#d6ebff}
+.intent.aoe{background:#6a2a10;border:2px solid #ff8a2b;color:#ffe0c8}
+.intent.heal{background:#1e4a2a;border:2px solid #5fd08a;color:#d8ffe4}
+.intent.spc{background:#4b3410;border:2px solid var(--gold);color:#ffe7b0}
+.intent.blink{animation:pulse2 1.2s infinite}
+@keyframes pulse2{50%{border-color:var(--gold)}}
+.tags{display:inline-flex;gap:4px;align-items:center;flex-wrap:wrap}
+.wk,.ang,.psn,.stk{display:inline-flex;align-items:center;gap:2px;border-radius:10px;padding:2px 6px;font-weight:800;font-size:14px}
+.wk{background:#00000055;color:#ffe7b0}.ang{background:#7a1e24;color:#ffb0a0}.psn{background:#2f5a1e;color:#c8f5a8}.stk{background:#4a4a5a;color:#eee}
+.tags svg.i{width:16px;height:16px}
+.intent{flex-direction:column;gap:0;line-height:1.15;padding:4px 8px}
+.il{display:inline-flex;align-items:center;gap:4px}.il svg.i{width:22px;height:22px}
+.it{font-size:13px;font-weight:400;opacity:.9}
+.intent{position:relative}
+.intent>.qm{position:absolute;top:4px;inset-inline-end:4px;width:18px;height:18px;opacity:.7}
+.why{text-align:start;list-style:none;margin:12px 0;padding:12px 16px;background:#00000040;border-radius:16px;font-size:18px}
+.why li+li{margin-top:8px;padding-top:8px;border-top:1px solid var(--line)}
+.why b{color:var(--gold);font-weight:600}
+.now{display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap;margin:10px 0}
+.now img.hi{width:54px;height:66px}
+.tools button:not(.go){padding-inline:2px;min-width:42px}
+.tools .ask{flex:0 0 42px;background:none;border-style:dashed;color:var(--dim)}
+.card.hero .hp{justify-self:start}
+/* iPad Safari only sends taps on plain areas when they look clickable */
+.field,.ov{cursor:pointer}
+.ov .sheet{cursor:default}
+.hit{display:inline-flex;align-items:center;gap:6px;color:var(--gold);font-weight:600}
+.hit+.hit{margin-inline-start:18px}
+.skills li{display:flex;align-items:center;gap:12px}.skills li>div{flex:1}
+.play{color:var(--gold)}
+.why small{color:var(--dim);font-size:15px}
+@media (max-width:900px){.tools button:not(.go){min-width:32px}.tools .ask{flex-basis:28px;min-width:28px}}
+.tip{grid-column:1/-1;list-style:none;margin:4px 0 0;padding:8px 10px;background:var(--ink);color:#2a2233;border-radius:14px;font-size:15px;line-height:1.3;user-select:none}
+.tip li{display:grid;grid-template-columns:24px minmax(0,1fr);gap:8px;align-items:start}
+.tip li+li{margin-top:6px;padding-top:6px;border-top:1px solid #2a223326}
+.tip svg.i{width:22px;height:22px}
+.tools button.on{background:var(--gold);color:#1a1020}
+.empty{color:var(--dim);text-align:center;font-size:14px;padding:12px;border:2px dashed var(--line);border-radius:14px}
+/* modal */
+.ov{position:fixed;inset:0;background:#0b0810cc;display:flex;align-items:center;justify-content:center;padding:16px;z-index:5}
+.sheet{background:var(--panel);border-radius:26px;padding:20px;width:min(640px,100%);max-height:100%;overflow:auto;border:2px solid var(--line);text-align:center}
+.sheet .big{width:140px;height:140px;margin:0 auto}
+.sheet p{color:var(--dim);margin:8px 0 14px;font-size:19px}
+.tabs{display:flex;gap:8px;margin:12px 0}
+.tabs button{flex:1}
+.tabs button.on{background:var(--ink);color:var(--bg)}
+.nums{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
+.nums button{font-size:26px;font-weight:800;min-height:60px}
+.targets{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;margin:14px 0}
+.targets button{flex-direction:column;background:var(--c);border-color:#ffffff55;padding:10px;color:#1a1020;font-weight:800;font-size:18px;min-height:150px}
+.targets .spr{width:90px;height:90px}
+.row2{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:10px}
+.row2 button{min-width:140px}
+.bigic{width:120px;height:120px;color:var(--gold);margin:6px auto}
+.bigic svg.i{width:120px;height:120px;stroke-width:1.4}
+.room{flex:1;display:flex;align-items:center;justify-content:center}
+.note{color:var(--dim);font-size:13px;text-align:center;padding:4px 0 8px}
+@media (max-width:760px){
+ body{overflow:auto}
+ #app{height:auto;min-height:100%}
+ .field{flex-direction:column}
+ .map{min-height:340px}
+}
+</style>
+</head>
+<body>
+<div id="app"><p style="padding:20px">טוען…</p></div>
+<script>
+{
+const COLORS=['#e5484d','#3e8ef7','#30a46c','#f5c518'];
+const CLASSES={knight:{n:'אביר',hp:14,row:'front'},archer:{n:'סייר',hp:11,row:'back'},wizard:{n:'קוסם',hp:9,row:'back'},healer:{n:'כוהן',hp:12,row:'front'}};
+const A=(v,t,x)=>({k:'atk',v,t,...x}),AO=(v,t,w)=>({k:'aoe',v,t,w}),DF=(v,t,w)=>({k:'def',v,t,w}),SP=(t,fx,x)=>({k:'spc',t,fx,...x}),HL=(v,t)=>({k:'heal',v,t});
+/* Numbers from the rules doc: Enemies and bosses */
+const EN={
+ slime:{n:'רפש',kind:'min',hp:3,w:'magic',i:[A(1,'התזה'),A(1,'התזה'),SP('מתפצל לשני רפשים','split')]},
+ bat:{n:'עטלף',kind:'min',hp:2,w:'arrow',i:[A(1,'נשיכה · גיבור אקראי',{w:'any'}),A(1,'נשיכה'),SP('מתעופף: חרבות לא פוגעות בו')]},
+ goblin:{n:'גובלין',kind:'reg',hp:5,w:'sword',i:[A(2,'דקירה'),A(2,'דקירה'),DF(2,'מתחבא')]},
+ skeleton:{n:'שלד',kind:'reg',hp:6,w:'holy',i:[A(2,'חיתוך'),A(3,'חיתוך'),DF(3,'רעשן')]},
+ orc:{n:'אורק בריון',kind:'elite',hp:12,w:'arrow',i:[A(4,'מכה'),AO(2,'רקיעה · כל מי שבחזית','front'),SP('שאגה: נהיה כועס','angry')]},
+ goblinKing:{n:'מלך הגובלינים',kind:'boss',hp:12,per:8,w:'sword',i:[A(5,'אלה ענקית · גיבור בחזית',{w:'front'}),AO(2,'נחיתת בטן · כולם','all'),SP('קורא לשומרים: 2 גובלינים מצטרפים','summon',{e:'goblin',n:2,max:2}),DF(4,'ברק הכתר'),A(3,'תפיסה · גיבור אקראי',{w:'any'})]},
+ spiderling:{n:'עכבישון',kind:'min',hp:4,w:'sword',i:[A(2,'נשיכה + רעל',{p:1}),A(2,'נשיכה'),A(0,'קורים: גיבור אחד תקוע',{st:1})]},
+ wolf:{n:'זאב',kind:'reg',hp:8,w:'arrow',i:[A(3,'נשיכה'),A(4,'זינוק · גיבור אקראי',{w:'any'}),SP('יללה: כל זאב +1 נזק עד סוף הקרב')]},
+ ghost:{n:'רוח',kind:'reg',hp:7,w:'holy',i:[A(3,'בוּ!'),A(3,'עוברת דרך קירות · גיבור מאחור',{w:'back'}),DF(4,'נעלמת')]},
+ troll:{n:'טרול עצים',kind:'elite',hp:18,w:'magic',i:[A(6,'אלה'),AO(3,'סחרור · כל מי שבחזית','front'),HL(5,'צומח מחדש')]},
+ spiderQueen:{n:'מלכת העכבישים',kind:'boss',hp:18,per:12,w:'holy',i:[A(6,'ניבים + רעל',{p:1}),SP('סערת קורים: כל הגיבורים תקועים','stuck'),SP('דגירה: 2 עכבישונים מצטרפים','summon',{e:'spiderling',n:2}),AO(3,'הצלפת רגל · כל מי שבחזית','front'),SP('טיפוס: רק חיצים וקסם פוגעים בה הסיבוב')]},
+ imp:{n:'שדון אש',kind:'min',hp:5,w:'magic',i:[A(3,'יריקת אש · גיבור מאחור',{w:'back'}),A(3,'יריקת אש'),SP('קפיצה: עובר לאחור','back')]},
+ golem:{n:'גולם לבה',kind:'reg',hp:11,w:'holy',i:[A(4,'אגרוף'),A(5,'אגרוף'),DF(6,'מתקשה')]},
+ darkKnight:{n:'אביר האופל',kind:'reg',hp:10,w:'sword',i:[A(4,'חיתוך'),A(5,'הסתערות · גיבור אקראי',{w:'any'}),DF(4,'שמירה: מגן לכל האויבים','allE')]},
+ giant:{n:'ענק האש',kind:'elite',hp:26,w:'arrow',i:[A(8,'פטיש'),AO(4,'רעידה · כולם','all'),SP('זעם: נהיה כועס','angry')]},
+ dragon:{n:'אמבר הדרקון',kind:'boss',hp:25,per:16,w:'arrow',i:[A(8,'טופר · גיבור בחזית',{w:'front'}),AO(4,'נשימת אש · כולם','all'),SP('משב כנפיים: כל הגיבורים מחליפים שורה','swap'),DF(8,'ערימת אוצר'),A(5,'הצלפת זנב · גיבור אקראי',{w:'any'})]}};
+const DUNGEONS=[
+ {n:'מערות הגובלינים',m:['#4a3a5c','#1e1726'],bg:'img/bg-caves.jpg',min:['slime','bat'],reg:['goblin','skeleton'],elite:'orc',boss:'goblinKing'},
+ {n:'היער המפחיד',m:['#2f4a3a','#121c17'],bg:'img/bg-spiders.jpg',min:['spiderling'],reg:['wolf','ghost'],elite:'troll',boss:'spiderQueen'},
+ {n:'הר הגעש של הדרקון',m:['#6a2a1c','#1f0e0b'],bg:'img/bg-volcano.jpg',min:['imp'],reg:['golem','darkKnight'],elite:'giant',boss:'dragon'}];
+const WEAK={sword:'חרב',arrow:'חץ',magic:'קסם',holy:'קודש'};
+const PRICES=[{k:'tired',n:'עייפים',d:'כל גיבור מתחיל את 2 הקרבות הבאים עם 3 חיים פחות'},{k:'bag',n:'התיק נפל',d:'כל גיבור זורק שיקוי או מגילה אחת'},{k:'lost',n:'זמן אבוד',d:'האויבים מקבלים סיבוב חינם בקרב הבא'},{k:'snack',n:'חטיף לבוס',d:'הבוס של המבוך הזה מקבל 5 חיים נוספים'}];
+const EVENTS=[
+ {n:'מעיין קסום',d:'כל גיבור מקבל 5 חיים',ic:'heart',heal:5},
+ {n:'מלכודת!',d:'כל גיבור מאבד 2 חיים',ic:'skull',dmg:2},
+ {n:'סוחר ידידותי',d:'מותר להחליף פריט אחד בקלף שלל חדש',ic:'chest'},
+ {n:'חידה',d:'פתרו את החידה של ההורה וקבלו קלף שלל',ic:'q'},
+ {n:'קרב פתע!',d:'אויבים קופצים מהצללים',ic:'sword',fight:1}];
+const IP={
+ sword:'<path d="M14.5 17.5L3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4M19 21l2-2"/>',
+ shield:'<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',
+ heart:'<path d="M19 14c1.5-1.5 3-3.2 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.8 0-3 .5-4.5 2-1.5-1.5-2.7-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4 3 5.5l7 7z"/>',
+ chest:'<rect x="3" y="9" width="18" height="11" rx="1.5"/><path d="M3 10a9 6 0 0 1 18 0M3 13h18"/><rect x="10.5" y="11.5" width="3" height="4" rx=".5"/>',
+ fire:'<path d="M12 22c4 0 7-3 7-7 0-4-3-6-4-10-2 2-3 4-3 6-1-1-2-2-2-4-3 3-5 5-5 8 0 4 3 7 7 7z"/>',
+ q:'<circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01"/>',
+ crown:'<path d="M2 18l2-11 5 5 3-7 3 7 5-5 2 11z"/>',
+ skull:'<path d="M12 2a8 8 0 0 0-8 8c0 3 1.5 5 3 6v4h10v-4c1.5-1 3-3 3-6a8 8 0 0 0-8-8z"/><circle cx="9" cy="11" r="1.6"/><circle cx="15" cy="11" r="1.6"/><path d="M10 20v-2M14 20v-2"/>',
+ star:'<path d="M12 2l3 7 7 .6-5.3 4.6L18.3 21 12 17.3 5.7 21l1.6-6.8L2 9.6 9 9z"/>',
+ undo:'<path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
+ rot:'<path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/>',
+ move:'<path d="M7 16l-4-4 4-4M17 8l4 4-4 4M3 12h18"/>',
+ map:'<path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2zM9 4v14M15 6v14"/>',
+ dice:'<rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8" cy="8" r="1.3"/><circle cx="16" cy="16" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="16" cy="8" r="1.3"/><circle cx="8" cy="16" r="1.3"/>',
+ plus:'<path d="M12 5v14M5 12h14"/>',
+ hand:'<path d="M7 11V5a2 2 0 0 1 4 0v5M11 10V3a2 2 0 0 1 4 0v7M15 10V5a2 2 0 0 1 4 0v9a8 8 0 0 1-8 8h-1a7 7 0 0 1-6-3l-2-4a2 2 0 0 1 3-2l2 2"/>',
+ x:'<path d="M6 6l12 12M18 6L6 18"/>',
+ arrow:'<path d="M4 20L20 4M20 4h-7M20 4v7M4 20l1-5M4 20l5-1"/>',
+ magic:'<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>',
+ holy:'<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/>',
+ drop:'<path d="M12 2s7 8 7 13a7 7 0 0 1-14 0c0-5 7-13 7-13z"/>',
+ web:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6L5.6 18.4"/>',
+ sound:'<path d="M11 5L6 9H2v6h4l5 4zM15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/>',
+ mute:'<path d="M11 5L6 9H2v6h4l5 4zM16 9l6 6M22 9l-6 6"/>',
+ eye:'<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'};
+const I=(k,cls='')=>`<svg class="i ${cls}" viewBox="0 0 24 24">${IP[k]}</svg>`;
+const ROOMIC={fight:'sword',elite:'skull',treasure:'chest',camp:'fire',q:'q',event:'q',boss:'crown'};
+
+function heroSvg(cls,c){return `<img class="spr hi" src="img/${cls}.jpg" alt="${CLASSES[cls].n}" style="--c:${c}" draggable="false">`}
+/* Monster pictures: img/monsters/<key of EN>.webp. Sources and licenses are in img/monsters/CREDITS.md */
+function creature(type){return `<img class="spr mon" src="img/monsters/${type}.webp" alt="${EN[type].n}" draggable="false">`}
+
+/* ---------- state ---------- */
+let g, hist=[];
+const KEY='dungeon-board-v2';
+const clone=o=>JSON.parse(JSON.stringify(o));
+function fresh(){return{screen:'setup',rot:false,setup:{n:2,cls:['knight','wizard','archer','healer']},heroes:[],dungeon:0,map:null,pos:-1,cur:null,room:null,fight:null,ui:null,wipes:0,snack:0,tired:0,lostTime:0}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(g))}catch(e){}}
+function act(fn){hist.push(JSON.stringify(g));if(hist.length>40)hist.shift();fn();save();render()}
+function undo(){if(!hist.length)return;g=JSON.parse(hist.pop());save();render()}
+const rnd=(seed)=>()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296};
+const pick=(r,a)=>a[Math.floor(r()*a.length)];
+
+/* ---------- map ---------- */
+function makeMap(seed){
+ const r=rnd(seed),counts=[2,3,3,3,3,2,3],steps=[];
+ for(let s=0;s<7;s++){const row=[];for(let i=0;i<counts[s];i++){let t;
+  if(s===0)t='fight';else if(s===5)t='camp';
+  else if(s===3)t=i===0?'treasure':pick(r,['fight','q']);
+  else if(s===4)t=i===1?'elite':pick(r,['fight','q']);
+  else if(s===2)t=pick(r,['fight','q','elite']);
+  else t=pick(r,['fight','fight','q']);
+  row.push({t,e:[],y:(r()-.5)*40})}steps.push(row)}
+ for(let s=0;s<6;s++){const a=steps[s],b=steps[s+1],n1=a.length,n2=b.length;
+  a.forEach((nd,i)=>{const j=Math.round(i*(n2-1)/Math.max(1,n1-1));nd.e.push(j);const k=j+(r()<.5?-1:1);if(r()<.5&&k>=0&&k<n2&&!nd.e.includes(k))nd.e.push(k)});
+  b.forEach((_,j)=>{if(!a.some(nd=>nd.e.includes(j))){const i=Math.round(j*(n1-1)/Math.max(1,n2-1));a[i].e.push(j)}})}
+ steps[6].forEach(nd=>nd.e=[0]);steps.push([{t:'boss',e:[],y:0}]);
+ return{steps,visited:[]};
+}
+function reachable(){const m=g.map;if(g.pos<0)return m.steps[0].map((_,i)=>i);const s=g.pos,i=g.cur;return s+1<m.steps.length?m.steps[s][i].e:[]}
+function mapSvg(){
+ const m=g.map,W=1000,H=520,xs=s=>930-s*(860/7),ys=(s,i)=>{const n=m.steps[s].length;return H/2+(i-(n-1)/2)*150+m.steps[s][i].y};
+ const reach=reachable(),vis=new Set(m.visited.map(v=>v.join(',')));
+ let lines='',nodes='';
+ m.steps.forEach((row,s)=>row.forEach((nd,i)=>nd.e.forEach(j=>{const on=vis.has(s+','+i)&&vis.has((s+1)+','+j);lines+=`<line x1="${xs(s)}" y1="${ys(s,i)}" x2="${xs(s+1)}" y2="${ys(s+1,j)}" stroke="${on?'#f2b33d':'#ffffff'}" stroke-opacity="${on?1:.25}" stroke-width="${on?8:5}" stroke-dasharray="${on?'':'2 12'}" stroke-linecap="round"/>`})));
+ m.steps.forEach((row,s)=>row.forEach((nd,i)=>{
+  const x=xs(s),y=ys(s,i),R=nd.t==='boss'?58:40,done=vis.has(s+','+i),cur=s===g.pos&&i===g.cur,can=(s===g.pos+1)&&reach.includes(i);
+  const t=nd.r||nd.t,fill=nd.t==='boss'?'#7a1e24':t==='elite'?'#5a2340':t==='camp'?'#6a3a14':t==='treasure'?'#5c4a12':'#2b2340';
+  nodes+=`<g class="node ${can?'reach':done?'done':'dim'}" ${can?`data-a="enter" data-i="${i}"`:''} role="${can?'button':'img'}" aria-label="${t}">
+   <circle class="ring" cx="${x}" cy="${y}" r="${R}" fill="${fill}" stroke="#ffffff55" stroke-width="3"/>
+   <svg x="${x-R*.6}" y="${y-R*.6}" width="${R*1.2}" height="${R*1.2}" viewBox="0 0 24 24" fill="none" stroke="${done?'#f2b33d':'#f6eddc'}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${IP[ROOMIC[t]]}</svg>
+   ${cur?`<circle cx="${x+R*.75}" cy="${y-R*.75}" r="14" fill="#f2b33d"/><path d="M${x+R*.75-6} ${y-R*.75} l4 5 8 -9" stroke="#2a1a05" stroke-width="3" fill="none"/>`:''}</g>`}));
+ return `<svg class="board" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet">${lines}${nodes}</svg>`;
+}
+
+/* ---------- fights ---------- */
+let uid=Date.now()%100000;
+function mkEnemy(type,row,hp){const E=EN[type];hp=hp||E.hp;return{id:'e'+(uid++),type,hp,max:hp,shield:0,row,int:null,int2:null,angry:0}}
+function startFight(kind){
+ const D=DUNGEONS[g.dungeon],h=g.heroes.length,r=rnd(Date.now()),list=[];
+ if(kind==='boss'){const B=EN[D.boss];list.push(mkEnemy(D.boss,'front',B.hp+B.per*h+5*(g.snack||0)))}
+ else if(kind==='elite'){list.push(mkEnemy(D.elite,'front'));for(let k=1;k<h;k++)list.push(mkEnemy(pick(r,D.min),'back'))}
+ else{for(let k=0;k<h;k++)list.push(mkEnemy(pick(r,D.reg),'front'));list.push(mkEnemy(pick(r,D.min),'back'))}
+ g.fight={kind,round:1,phase:0,enemies:list,queue:[],deck:{},wipe:false,won:false,lost:g.lostTime?1:0};
+ g.lostTime=0;
+ const tired=g.tired>0;if(tired)g.tired--;
+ g.heroes.forEach(x=>{x.shield=x.cls==='knight'&&x.hp>0?2:0;x.tsh=0;x.poison=0;x.stuck=0;if(tired&&x.hp>0)x.hp=Math.max(1,x.hp-3)});
+ g.screen='fight';
+}
+const alive=()=>g.fight.enemies.filter(e=>e.hp>0);
+const standing=()=>g.heroes.filter(h=>h.hp>0);
+function drawCard(type){const f=g.fight,E=EN[type];let d=f.deck[type];if(!d||!d.length){d=E.i.map((_,k)=>k);for(let k=d.length-1;k>0;k--){const j=Math.floor(Math.random()*(k+1));[d[k],d[j]]=[d[j],d[k]]}}const c=d.pop();f.deck[type]=d;return {...E.i[c]}}
+function rollOne(type){const E=EN[type];if(E.kind==='boss')return drawCard(type);return {...E.i[Math.floor(Math.random()*6/2)]}}
+function rollIntents(){const by={};alive().forEach(e=>(by[e.type]=by[e.type]||[]).push(e));
+ Object.entries(by).forEach(([t,es])=>{const a=rollOne(t);let b=null;if(es.some(e=>e.angry))b=rollOne(t);es.forEach(e=>{e.int={...a};e.int2=e.angry&&b?{...b}:null})})}
+function heroDmg(h,v){const t=Math.min(h.tsh||0,v);h.tsh=(h.tsh||0)-t;v-=t;const s=Math.min(h.shield,v);h.shield-=s;h.hp=Math.max(0,h.hp-(v-s))}
+/* pierce: Wizard's Spark, magic ignores enemy Shield (the Shield itself stays) */
+function enemyDmg(e,v,pierce){const s=pierce?0:Math.min(e.shield,v);e.shield-=s;e.hp=Math.max(0,e.hp-(v-s));if(EN[e.type].kind==='boss'&&e.hp>0&&e.hp<=e.max/2)e.angry=1}
+function checkEnd(){const f=g.fight;if(!f)return;if(f.enemies.length&&!alive().length)f.won=true;if(g.heroes.every(h=>h.hp<=0))f.wipe=true}
+function qHead(){const f=g.fight;if(!f.queue.length)return null;const [id,sl]=f.queue[0],e=f.enemies.find(x=>x.id===id);return e?{e,n:e[sl]}:null}
+function advanceQueue(){const f=g.fight;
+ while(f.queue.length){const q=qHead();if(!q||q.e.hp<=0||!q.n){f.queue.shift();continue}return}
+ // end of round: poison ticks, Stuck counts down (enemies set it to 2, so it holds through the heroes' next turn)
+ g.heroes.forEach(h=>{if(h.poison>0&&h.hp>0){h.hp-=1;h.poison--}h.stuck=Math.max(0,(h.stuck||0)-1);h.tsh=0});
+ f.enemies.forEach(e=>{e.int=null;e.int2=null});f.round++;f.phase=0;f.lost=0;checkEnd();
+}
+function nextPhase(){const f=g.fight;
+ if(f.phase===0)f.phase=1;
+ else if(f.phase===1){f.phase=2;f.enemies.forEach(e=>e.shield=0);f.queue=[];alive().forEach(e=>{if(e.int)f.queue.push([e.id,'int']);if(e.int2)f.queue.push([e.id,'int2'])});advanceQueue()}
+}
+function finishStep(){const f=g.fight;g.ui=null;f.queue.shift();checkEnd();if(!f.wipe&&!f.won)advanceQueue()}
+function hit(i){const q=qHead();if(q&&i>=0){const h=g.heroes[i],n=q.n;if(n.v)heroDmg(h,n.v);if(n.p)h.poison=2;if(n.st)h.stuck=2}finishStep()}
+function applyFx(){const q=qHead();if(!q)return finishStep();const {e,n}=q,f=g.fight;
+ if(n.k==='aoe')standing().filter(h=>n.w!=='front'||h.row==='front').forEach(h=>heroDmg(h,n.v));
+ else if(n.k==='def'){if(n.w==='allE')alive().forEach(x=>x.shield+=n.v);else e.shield+=n.v}
+ else if(n.k==='heal')e.hp=Math.min(e.max,e.hp+n.v);
+ else if(n.fx==='angry')e.angry=1;
+ else if(n.fx==='back')e.row='back';
+ else if(n.fx==='stuck')standing().forEach(h=>h.stuck=2);
+ else if(n.fx==='swap')g.heroes.forEach(h=>h.row=h.row==='front'?'back':'front');
+ else if(n.fx==='split'){e.hp=1;e.max=1;f.enemies.splice(f.enemies.indexOf(e)+1,0,mkEnemy(e.type,e.row,1))}
+ else if(n.fx==='summon'){const have=alive().filter(x=>x.type===n.e).length,add=Math.max(0,Math.min(n.n,(n.max||99)-have));for(let k=0;k<add;k++)f.enemies.push(mkEnemy(n.e,'back'))}
+ finishStep()}
+function wake(){g.wipes=(g.wipes||0)+1;const need=Math.min(3,g.wipes);
+ g.heroes.forEach(h=>{h.hp=Math.ceil(h.max/2);h.shield=0;h.poison=0;h.stuck=0});
+ const V=g.map.visited;let ci=-1;V.forEach((v,k)=>{if(g.map.steps[v[0]][v[1]].t==='camp'&&k<V.length-1)ci=k});V.splice(ci+1);const pv=V[ci];g.pos=pv?pv[0]:-1;g.cur=pv?pv[1]:null;
+ g.fight=null;g.room=null;g.screen='map';g.ui={k:'price',need,ch:[]}}
+function payPrice(){g.ui.ch.forEach(k=>{if(k==='tired')g.tired=2;if(k==='lost')g.lostTime=1;if(k==='snack')g.snack=(g.snack||0)+1});g.ui=null}
+
+/* ---------- what an intent does ---------- */
+/* standing heroes an attack is allowed to hit; the hit step and the explanation both use it */
+function legalTargets(n){const up=standing(),at=row=>up.filter(h=>h.row===row);
+ if(n.k==='aoe')return n.w==='front'?at('front'):up;
+ if(n.w==='any')return up;
+ const [a,b]=n.w==='back'?['back','front']:['front','back'];return at(a).length?at(a):at(b)}
+const KIND={atk:'תקיפה',aoe:'תקיפה',def:'הגנה',heal:'ריפוי',spc:'מיוחד'};
+/* effects the board does not apply by itself, found by the start of the intent's text */
+const BYHAND={
+ 'מתעופף':['כל עוד רואים את הכוונה הזאת, אי אפשר לפגוע בעטלף עם <b>חרב</b>.','חץ, קסם וקודש פוגעים בו כרגיל.'],
+ 'טיפוס':['המלכה מטפסת גבוה. כל עוד רואים את הכוונה הזאת, רק <b>חץ</b> ו<b>קסם</b> פוגעים בה.','חרב וקודש לא מגיעים אליה.'],
+ 'יללה':['מעכשיו ועד סוף הקרב, כל התקפה של <b>כל זאב</b> עושה עוד 1 נזק.','הטאבלט לא מוסיף את זה לבד: ההורה מוריד לגיבור שנפגע עוד 1.']};
+function explain(n){const v=n.v;
+ if(n.k==='atk'){const o=[n.w==='any'?'יכולה לפגוע ב<b>כל גיבור</b>, מקדימה או מאחור.':n.w==='back'?'פוגעת בגיבור אחד <b>מאחור</b> ומדלגת על מי שבחזית. אם אין אף אחד מאחור, פוגעת בחזית.':'פוגעת בגיבור אחד <b>בחזית</b>. אם אין אף אחד בחזית, פוגעת מאחור.'];
+  if(v)o.push(`הגיבור שנפגע מאבד <b>${v}</b>: קודם מהמגן, ואז מהחיים.`);
+  if(n.p)o.push('הגיבור גם מקבל <b>רעל</b>: מאבד 1 חיים בסוף כל סיבוב, 2 סיבובים. כל שיקוי מנקה את הרעל.');
+  if(n.st)o.push('הגיבור <b>תקוע</b>: בתור הגיבורים הבא אי אפשר לזוז בין השורות, אבל אפשר לתקוף.');
+  return o}
+ if(n.k==='aoe')return[n.w==='front'?'פוגעת ב<b>כל מי שבחזית</b> בבת אחת. מי שמאחור בטוח.':'פוגעת ב<b>כל הגיבורים</b> בבת אחת, מקדימה ומאחור.',`כל אחד מהם מאבד <b>${v}</b>: קודם מהמגן, ואז מהחיים.`];
+ if(n.k==='def')return[n.w==='allE'?`<b>כל האויבים</b> מקבלים <b>${v}</b> מגן.`:`לא תוקף. מקבל <b>${v}</b> מגן.`,'המגן סופג נזק לפני החיים. הוא נשאר בתור הגיבורים הבא, ונעלם כשתור האויבים מתחיל.','הקסם של הקוסם עובר דרך המגן!'];
+ if(n.k==='heal')return[`לא תוקף. מחזיר לעצמו <b>${v}</b> חיים, אבל לא יותר מהחיים שהתחיל איתם.`];
+ const hand=Object.keys(BYHAND).find(k=>(n.t||'').startsWith(k));if(hand)return BYHAND[hand];
+ return{split:['לא תוקף. הופך ל<b>שני רפשים קטנים</b>, לכל אחד 1 חיים.','אם מנצחים אותו לפני תור האויבים, הוא לא מתפצל.'],
+  angry:['לא תוקף עכשיו, אבל נהיה <b>כועס</b>.','מהסיבוב הבא ועד סוף הקרב הוא עושה <b>שתי כוונות</b> בכל סיבוב.'],
+  summon:[n.e==='goblin'?'עד <b>2 גובלינים</b> מצטרפים לקרב, בשורה האחורית.':'<b>2 עכבישונים</b> מצטרפים לקרב, בשורה האחורית.',n.max?'אף פעם אין יותר מ־2 גובלינים בבת אחת.':'','הם מתחילים לפעול בסיבוב הבא.'].filter(Boolean),
+  stuck:['לא עושה נזק. <b>כל הגיבורים</b> תקועים.','תקוע: בתור הגיבורים הבא אי אפשר לזוז בין השורות, אבל אפשר לתקוף.'],
+  back:['לא תוקף. עובר ל<b>שורה האחורית</b>.','שם רק <b>חץ</b> ו<b>קסם</b> מגיעים אליו.'],
+  swap:['לא עושה נזק. <b>כל הגיבורים</b> מחליפים שורה: מי שבחזית עובר לאחור, ומי שמאחור עובר לחזית.']}[n.fx]||['פעולה מיוחדת שההורה בחר. ההורה מספר מה קורה.']}
+const whyList=n=>`<ul class="why">${explain(n).map(x=>`<li>${x}</li>`).join('')}</ul>`;
+
+/* ---------- sound ---------- */
+/* Music is audio/music-<name>.mp3 and all effects are in audio/effects.json. Each music file repeats its own edges for half a second
+   on both sides, so looping exactly LOOP seconds from any point near the start has no gap. */
+const LOOP={title:76.0,caves:84.3265306122449,forest:107.99990929705216,volcano:85.75002267573696,camp:67.7645351473923,battle:90.0005215419501,boss:94.64750566893424};
+const FXN='atk-knight atk-archer atk-wizard atk-healer sp-knight su-knight sp-archer su-archer sp-wizard su-wizard sp-healer su-healer hurt block ko revive heal shield poison web move angry e-heal quake dragonfire horn wings whip hit enemy-turn hero-turn reveal fight chest coins campfire spring trap riddle win boss-win the-end stars wake card tap undo roar-goblinKing roar-spiderQueen roar-dragon'.split(' ').concat(Object.keys(EN).flatMap(k=>[k+'-atk',k+'-hurt',k+'-die']));
+const Snd=(()=>{
+ const SKEY='dungeon-sound-v1',AC=window.AudioContext||window.webkitAudioContext,bufs=new Map(),live=new Set(),at0={};
+ let ctx=null,mg,sg,want=null,cur=null;
+ const set={m:1,s:2};try{Object.assign(set,JSON.parse(localStorage.getItem(SKEY)))}catch(e){}
+ const levels=()=>{if(!ctx)return;const t=ctx.currentTime;mg.gain.setTargetAtTime([0,.3,.7][set.m],t,.1);sg.gain.setTargetAtTime([0,.4,1][set.s],t,.03)};
+ let pack=null;const get=u=>fetch(u).then(r=>{if(!r.ok)throw Error(r.status);return r});
+ const bytes=n=>n.startsWith('music-')?get('audio/'+n+'.mp3').then(r=>r.arrayBuffer())
+  :(pack=pack||get('audio/effects.json').then(r=>r.json()).catch(e=>{pack=null;throw e})).then(p=>Uint8Array.from(atob(p[n]),c=>c.charCodeAt(0)).buffer);
+ function load(n){if(!bufs.has(n)){const p=bytes(n).then(b=>new Promise((ok,no)=>ctx.decodeAudioData(b,ok,no)));
+  p.catch(e=>{bufs.delete(n);console.warn('sound '+n,e)});bufs.set(n,p)}return bufs.get(n)}
+ /* browsers allow sound only after a tap, and iPad may pause it again after a call or a lock screen */
+ function unlock(){if(!AC)return;
+  if(!ctx){try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}
+   ctx=new AC();mg=ctx.createGain();sg=ctx.createGain();mg.gain.value=sg.gain.value=0;mg.connect(ctx.destination);sg.connect(ctx.destination);levels();
+   const q=[...FXN],next=()=>{const n=q.shift();if(n)load(n).then(next,next)};for(let k=0;k<4;k++)next();
+   if(want)swap()}
+  if(ctx.state!=='running')ctx.resume().catch(()=>{})}
+ function play(n,delay=0){if(!ctx||!set.s)return;const t=ctx.currentTime+delay;
+  load(n).then(b=>{const now=ctx.currentTime;if(now>t+1.5)return;const s=ctx.createBufferSource();s.buffer=b;s.connect(sg);live.add(s);s.onended=()=>live.delete(s);s.start(Math.max(now,t))},()=>{})}
+ function hush(){live.forEach(s=>{try{s.stop()}catch(e){}});live.clear()}
+ function fade(c){const t=ctx.currentTime;at0[c.n]=(c.off+t-c.t)%LOOP[c.n];c.g.gain.cancelScheduledValues(t);c.g.gain.setTargetAtTime(0,t,.35);c.s.stop(t+2)}
+ function swap(){const n=set.m?want:null;if(cur&&cur.n===n)return;if(cur){fade(cur);cur=null}if(!n)return;
+  load('music-'+n).then(b=>{if(want!==n||!set.m||cur)return;const t=ctx.currentTime,s=ctx.createBufferSource(),v=ctx.createGain(),off=at0[n]||0;
+   s.buffer=b;s.loop=true;s.loopStart=.25;s.loopEnd=.25+LOOP[n];v.gain.value=0;v.gain.setTargetAtTime(1,t,.6);s.connect(v);v.connect(mg);s.start(t,.25+off);cur={n,s,g:v,t,off};
+   /* decoded music is large: keep this track and the dungeon's own */
+   const keep=['music-'+n,'music-'+dungeonTrack()];[...bufs.keys()].forEach(k=>{if(k.startsWith('music-')&&!keep.includes(k))bufs.delete(k)})},()=>{})}
+ document.addEventListener('click',unlock,true);
+ document.addEventListener('visibilitychange',()=>{if(ctx)(document.hidden?ctx.suspend():ctx.resume()).catch(()=>{})});
+ return{set,play,hush,music(n){if(n===want&&(!ctx||cur))return;want=n;if(ctx)swap()},
+  change(k,v){set[k]=v;try{localStorage.setItem(SKEY,JSON.stringify(set))}catch(e){}levels();if(k==='m'&&ctx)swap()},
+  get state(){return{ctx:ctx&&ctx.state,music:cur&&cur.n,want}}};
+})();
+const dungeonTrack=()=>['caves','forest','volcano'][g.dungeon];
+function track(){const f=g.fight;
+ if(g.screen==='setup'||g.screen==='end')return'title';
+ if(g.screen==='fight'&&f&&!f.won&&!f.wipe)return f.kind==='boss'?'boss':'battle';
+ if(g.screen==='room'&&g.room.t==='camp')return'camp';
+ return dungeonTrack()}
+const WEAPON={sword:'atk-knight',arrow:'atk-archer',magic:'atk-wizard',holy:'atk-healer'};
+/* Plays what a tap did, by comparing the game before it (o) and after it (g) */
+function react(a,d,o,changed){
+ const P=Snd.play,f=g.fight,of=o.fight;
+ if(a==='undo'||a==='new'){Snd.hush();return P('undo')}
+ if(a==='play'){Snd.hush();return P(d.s)}
+ if(a==='sndset')return P('tap');
+ if(!changed)return;
+ let t=0,quiet=false; // t: when the results are heard, after the move that caused them
+ switch(a){
+  case 'start':P('horn');return;
+  case 'enter':{P('move');const s=.6;
+   if(g.screen==='fight'){P('fight',s);if(f.kind!=='fight')P(f.kind==='boss'?'roar-'+f.enemies[0].type:f.enemies[0].type+'-atk',s+.9)}
+   else P({treasure:'chest',camp:'campfire'}[g.room.t]||['spring','trap','coins','riddle','horn'][g.room.ev],s);return}
+  case 'evfight':P('fight');return;
+  case 'wake':Snd.hush();P('wake');return;
+  case 'won':Snd.hush();P(g.screen==='end'?'the-end':'chest');return;
+  case 'tomap':case 'pay':P('card');return;
+  case 'camp':P('heal');return;
+  case 'roll':P('reveal');return;
+  case 'next':P(f.phase===1?'hero-turn':f.phase===2?'enemy-turn':'tap');break;
+  case 'hrow':case 'erow':P('move');return;
+  case 'addE':P(d.k+'-atk');return;
+  case 'hit':case 'fx':{const [id,sl]=of.queue[0]||[],e=of.enemies.find(x=>x.id===id);if(!e)break;const n=e[sl],y=e.type;t=.4;
+   if(a==='hit'){if(+d.i<0){P('move');t=0}else P(n.v?y+'-atk':'web')}
+   else if(n.k==='aoe')P(y==='dragon'?'dragonfire':y==='spiderQueen'?'whip':'quake');
+   else if(n.k==='def'){P('shield');quiet=true}
+   else if(n.k==='heal'){P('e-heal');quiet=true}
+   else P({angry:'angry',back:'move',stuck:'web',swap:'wings',summon:n.e==='goblin'?'horn':'roar-spiderQueen'}[n.fx]||y+'-atk');
+   break}
+ }
+ let any=false;const at=(n,x=0)=>{any=true;P(n,t+x)};
+ const was=o.heroes,H=g.heroes;
+ if(was.length===H.length){const some=fn=>H.some((h,i)=>fn(h,was[i])),sh=h=>h.shield+(h.tsh||0);
+  if(some((h,w)=>h.hp<=0&&w.hp>0)){at('hurt');at('ko',.25)}
+  else if(some((h,w)=>h.hp<w.hp))at('hurt');
+  else if((a==='hit'||a==='fx'||a==='num')&&some((h,w)=>sh(h)<sh(w)))at('block');
+  if(some((h,w)=>h.hp>0&&w.hp<=0))at('revive');else if(some((h,w)=>h.hp>w.hp))at('heal');
+  if(a==='num'&&some((h,w)=>sh(h)>sh(w)))at('shield');
+  if(some((h,w)=>h.poison>w.poison))at('poison',.3);
+  if(a==='stk'&&some((h,w)=>h.stuck>w.stuck))at('web')}
+ if(f&&of){
+  of.enemies.forEach(w=>{const e=f.enemies.find(x=>x.id===w.id);if(!e||w.hp<=0)return;
+   if(e.hp<w.hp&&a==='num'){at(o.ui.x2?WEAPON[EN[e.type].w]:o.ui.pierce?'atk-wizard':'hit');at(e.type+(e.hp<=0?'-die':'-hurt'),.2)}
+   else if(e.shield<w.shield&&a==='num')at('block');
+   if(!quiet&&e.hp>w.hp)at('e-heal');
+   if(!quiet&&e.shield>w.shield)at('shield');
+   if(a!=='fx'&&e.angry&&!w.angry&&e.hp>0)at('angry',a==='num'?.7:0)});
+  if(f.won&&!of.won)at(f.kind==='boss'?'boss-win':'win',.9);
+  if(f.wipe&&!of.wipe)at('stars',1)}
+ if(!any&&!['hit','fx','next'].includes(a))P('tap');
+}
+
+/* ---------- render ---------- */
+const app=document.getElementById('app');
+function top(title,sub,extra=''){return `<div class="top"><h2>${title}${sub?` <span class="sub">${sub}</span>`:''}</h2>${extra}
+ <button data-a="undo" aria-label="ביטול" ${hist.length?'':'disabled'}>${I('undo')}</button>
+ ${sndBtn()}
+ <button data-a="rot" aria-label="סיבוב המסך">${I('rot')}</button>
+ <button data-a="menu" aria-label="משחק חדש">${I('x')}</button></div>`}
+function heroChip(h,i){return `<button class="chip" style="--c:${h.c}" data-a="pad" data-t="h" data-id="${i}">${heroSvg(h.cls,h.c)}<b>${h.hp}</b><span class="sub">/ ${h.max}</span>${h.hp<=0?'<span class="sub">Zzz</span>':''}</button>`}
+const sndBtn=()=>`<button data-a="snd" aria-label="צלילים">${I(Snd.set.m||Snd.set.s?'sound':'mute')}</button>`;
+function render(){
+ app.className=g.rot?'rot':'';let o='';const BG=g.heroes.length&&['map','fight','room'].includes(g.screen)&&DUNGEONS[g.dungeon].bg;app.style.background=BG?`linear-gradient(#140f1ab3,#140f1ae6),url(${BG}) center/cover`:'';
+ if(g.screen==='setup')o=renderSetup();
+ else if(g.screen==='map'){const D=DUNGEONS[g.dungeon];o=top(D.n,`מבוך ${g.dungeon+1} מתוך 3`)+`<div class="map ${D.bg?'bg':''}" style="--m1:${D.m[0]};--m2:${D.m[1]};${D.bg?`background:linear-gradient(#0000004d,#0000008c),url(${D.bg}) center/cover`:''}">${mapSvg()}</div><div class="strip">${g.heroes.map(heroChip).join('')}</div>`}
+ else if(g.screen==='room')o=renderRoom();
+ else if(g.screen==='fight')o=renderFight();
+ else if(g.screen==='end')o=`<div class="room"><div class="sheet"><div class="bigic">${I('crown')}</div><h1>ניצחון!</h1><p>אמבר הדרקון הובס והגיבורים חוזרים הביתה עם האוצר.</p><button class="go" data-a="new">משחק חדש</button></div></div>`;
+ o+=renderOverlay();
+ app.innerHTML=o;
+ Snd.music(track());
+}
+function renderSetup(){const s=g.setup;
+ return `<div class="setup"><div class="top"><h1>לוח המבוך</h1>${sndBtn()}<button data-a="rot" aria-label="סיבוב המסך">${I('rot')}</button></div>
+ <h3>כמה גיבורים?</h3><div class="counts">${[1,2,3,4].map(n=>`<button class="${s.n===n?'on':''}" data-a="cnt" data-n="${n}">${n}</button>`).join('')}</div>
+ <div class="seats">${Array.from({length:s.n},(_,i)=>`<div class="seat" style="--c:${COLORS[i]}">${heroSvg(s.cls[i],COLORS[i])}<h3 style="text-align:center">${CLASSES[s.cls[i]].n} · ${CLASSES[s.cls[i]].hp} ${I('heart')}</h3>
+  <div class="cls">${Object.keys(CLASSES).map(k=>`<button class="${s.cls[i]===k?'on':''}" data-a="cls" data-i="${i}" data-k="${k}">${CLASSES[k].n}</button>`).join('')}</div></div>`).join('')}</div>
+ <div class="row2" style="margin-top:18px"><button class="go" data-a="start" style="font-size:22px;min-width:220px">יוצאים להרפתקה!</button></div>
+ <p class="note">צבע כל גיבור תואם למושב שלו בפסל. המספרים לפי טיוטת החוקים. <a href="credits.html" style="color:inherit">קרדיטים לתמונות ולצלילים</a></p></div>`}
+function renderRoom(){const r=g.room;let ic,t,d,btn;
+ if(r.t==='treasure'){ic='chest';t='תיבת אוצר';d='כל גיבור שולף קלף שלל אחד';btn=`<button class="go" data-a="tomap">חזרה למפה</button>`}
+ else if(r.t==='camp'){ic='fire';t='מדורה';d='בחרו אחד:';btn=`<button class="go" data-a="camp" data-k="full">${I('heart')} כולם לחיים מלאים</button><button data-a="camp" data-k="swap">${I('move')} החלפת פריט + 5 חיים</button>`}
+ else{const ev=EVENTS[r.ev];ic=ev.ic;t=ev.n;d=ev.d;btn=ev.fight?`<button class="go" data-a="evfight">${I('sword')} לקרב!</button>`:`<button class="go" data-a="evdone">בוצע</button>`}
+ return top(DUNGEONS[g.dungeon].n,'')+`<div class="room"><div class="sheet"><div class="bigic">${I(ic)}</div><h1>${t}</h1><p>${d}</p><div class="row2">${btn}</div></div></div><div class="strip">${g.heroes.map(heroChip).join('')}</div>`}
+function chip(n){if(!n)return `<span class="il">${I('eye')} ?</span>`;const ic={atk:'sword',aoe:'fire',def:'shield',heal:'heart',spc:'star'}[n.k];
+ return `<span class="il">${I(ic)}${n.v||n.v===0&&n.k!=='spc'?(n.v||''):''}${n.p?I('drop'):''}${n.st?I('web'):''}</span>${n.t?`<span class="it">${n.t}</span>`:''}`}
+/* class skills, worded as in the rulebook: how they hit, then [name, when, what it does] */
+const SKILLS={
+ knight:{w:'sword',at:'רק מהחזית',s:[['אמיץ','קבוע','מתחיל כל קרב עם 2 מגן נוסף.'],['מכת מגן','מיוחד','מכה באויב אחד, והוא נהיה מסוחרר: המכה הבאה עליו עושה 3 נזק נוסף.'],['אליי!','כוח־על','בסיבוב הזה כל האויבים תוקפים רק את האביר, והוא מקבל 6 מגן.']]},
+ archer:{w:'arrow',at:'מכל שורה',s:[['עין חדה','קבוע','עושה 1 נזק נוסף לאויב מסוחרר או לאויב שכבר נפצע.'],['יריה כפולה','מיוחד','תוקף פעמיים, באותו אויב או בשניים שונים.'],['גשם חצים','כוח־על','זורקים קובייה אחת, וכל האויבים מקבלים את הנזק.']]},
+ wizard:{w:'magic',at:'מכל שורה',s:[['ניצוץ','קבוע','הקסם עובר דרך המגן של האויבים.'],['כדור אש','מיוחד','מכה בטוחה בעד 3 אויבים שעומדים באותה שורה.'],['הקפאה','כוח־על','כל האויבים מדלגים על הפעולה הבאה שלהם.']]},
+ healer:{w:'holy',at:'רק מהחזית',s:[['ידיים עוזרות','קבוע','מקים חברים מכל שורה, ונותן להם 6 חיים במקום 4.'],['אור מרפא','מיוחד','גיבור אחד מקבל 5 חיים, או כל הגיבורים בשורה אחת מקבלים 3.'],['ברכה גדולה','כוח־על','כל גיבור מקבל 6 חיים, וכל מי שרואה כוכבים קם.']]}};
+const WHEN={'קבוע':'עובד תמיד','מיוחד':'פעם אחת בכל קרב','כוח־על':'פעם אחת בכל מבוך'};
+/* the buttons under a card, explained: [icon, name, what it does] */
+const TIPS={
+ h:[['move','החלפת שורה','מעביר את הגיבור בין החזית לאחור. מותר פעם אחת בכל תור.'],
+  ['shield','מגן','מוסיף מגן, שסופג נזק לפני החיים.'],
+  ['drop','רעל','מסמן שהגיבור מורעל. הטאבלט מוריד לו 1 חיים בסוף כל סיבוב, 2 סיבובים. לחיצה נוספת מנקה את הרעל.'],
+  ['web','תקוע','מסמן שהגיבור תקוע בקורים ולא יכול להחליף שורה. לחיצה נוספת משחררת אותו.']],
+ e:[['move','החלפת שורה','מעביר את האויב בין החזית לאחור.'],
+  ['fire','כועס','מסמן שהאויב כועס: הוא עושה שתי כוונות בכל סיבוב. לחיצה נוספת מרגיעה אותו.'],
+  ['x','הסרה','מוציא את האויב מהקרב. טעיתם? לוחצים על ביטול למעלה.']]};
+const tipOpen=(t,id)=>g.ui&&g.ui.k==='tip'&&g.ui.t===t&&g.ui.id===String(id);
+const askBtn=(t,id)=>`<button class="ask ${tipOpen(t,id)?'on':''}" data-a="tip" data-t="${t}" data-id="${id}" aria-expanded="${!!tipOpen(t,id)}" aria-label="מה הכפתורים עושים?" title="מה הכפתורים עושים?">${I('q')}</button>`;
+const tipList=(t,id)=>tipOpen(t,id)?`<ul class="tip">${TIPS[t].map(([ic,n,d])=>`<li>${I(ic)}<span><b>${n}:</b> ${d}</span></li>`).join('')}</ul>`:'';
+function enemyCard(e){const E=EN[e.type],f=g.fight;
+ return `<div class="card ${e.hp<=0?'dead':''}">${creature(e.type)}
+ <div class="nm"><span>${E.n}</span><span class="tags"><span class="wk" title="חולשה">${I(E.w)}×2</span>${e.angry?`<span class="ang">${I('fire')}</span>`:''}${e.shield?`<span class="shd">${I('shield')}${e.shield}</span>`:''}</span></div>
+ <button class="hp" data-a="pad" data-t="e" data-id="${e.id}">${I('heart')}${e.hp}<small>/ ${e.max}</small></button>
+ <div class="bar"><i style="width:${100*e.hp/e.max}%"></i></div>
+ ${e.hp>0?`<button class="intent ${e.int?e.int.k:''} ${f.phase===0&&!e.int?'blink':''}" data-a="${e.int?'info':'ipad'}" data-s="int" data-id="${e.id}">${chip(e.int)}${e.int?I('q','qm'):''}</button>
+ ${e.int2?`<button class="intent ${e.int2.k}" data-a="info" data-s="int2" data-id="${e.id}">${chip(e.int2)}${I('q','qm')}</button>`:''}
+ <div class="tools"><button data-a="erow" data-id="${e.id}" aria-label="החלפת שורה" title="החלפת שורה">${I('move')}</button><button data-a="angry" data-id="${e.id}" class="${e.angry?'on':''}" aria-label="כועס" title="כועס">${I('fire')}</button><button data-a="del" data-id="${e.id}" aria-label="הסרה" title="הסרה">${I('x')}</button>${askBtn('e',e.id)}</div>${tipList('e',e.id)}`:''}</div>`}
+function heroCard(h,i){const ko=h.hp<=0,cleric=g.heroes.some(x=>x.cls==='healer'&&x.hp>0);
+ return `<div class="card hero ${ko?'ko':''}" data-a="hero" data-id="${i}" style="--c:${h.c}">${heroSvg(h.cls,h.c)}${ko?'<span class="zz">Zzz</span>':''}
+ <div class="nm"><span>${CLASSES[h.cls].n}</span><span class="tags">${h.poison?`<span class="psn">${I('drop')}${h.poison}</span>`:''}${h.stuck?`<span class="stk">${I('web')}</span>`:''}${h.shield+(h.tsh||0)?`<span class="shd">${I('shield')}${h.shield+(h.tsh||0)}</span>`:''}</span></div>
+ <button class="hp" data-a="pad" data-t="h" data-id="${i}">${I('heart')}${h.hp}<small>/ ${h.max}</small></button>
+ <div class="bar"><i style="width:${100*h.hp/h.max}%"></i></div>
+ <div class="tools">${ko?`<button class="go" data-a="up" data-id="${i}" data-v="4">${I('hand')} הקם +4</button>${cleric?`<button class="go" data-a="up" data-id="${i}" data-v="6">כוהן +6</button>`:''}`
+ :`<button data-a="hrow" data-id="${i}" aria-label="החלפת שורה" title="החלפת שורה" ${h.stuck?'disabled':''}>${I('move')}</button><button data-a="pad" data-t="h" data-id="${i}" data-m="shd" aria-label="מגן" title="מגן">${I('shield')}</button><button data-a="psn" data-id="${i}" class="${h.poison?'on':''}" aria-label="רעל" title="רעל">${I('drop')}</button><button data-a="stk" data-id="${i}" class="${h.stuck?'on':''}" aria-label="תקוע" title="תקוע">${I('web')}</button>${askBtn('h',i)}`}</div>${ko?'':tipList('h',i)}</div>`}
+function renderFight(){const f=g.fight,D=DUNGEONS[g.dungeon];
+ const P=[['eye','כוונות'],['hand','תור הגיבורים'],['sword','תור האויבים']];
+ const col=(arr,fn,lab,ic)=>`<div class="col"><h3>${I(ic)}${lab}</h3>${arr.length?arr.join(''):`<div class="empty">ריק</div>`}</div>`;
+ const hb=g.heroes.map((h,i)=>[h,i]),hf=hb.filter(x=>x[0].row==='front').map(x=>heroCard(...x)),hk=hb.filter(x=>x[0].row!=='front').map(x=>heroCard(...x));
+ const ef=f.enemies.filter(e=>e.row==='front').map(enemyCard),ek=f.enemies.filter(e=>e.row!=='front').map(enemyCard);
+ const extra=`<span class="round">סיבוב ${f.round}</span>${f.lost?`<span class="ph on" style="background:var(--red);color:#fff">זמן אבוד: האויבים פותחים בסיבוב חינם</span>`:''}<div class="phases">${P.map((p,k)=>`<span class="ph ${f.phase===k?'on':''}">${I(p[0])}${p[1]}</span>`).join('')}</div>
+ ${f.phase===0?`<button data-a="roll">${I('dice')} הגרלה</button>`:''}<button data-a="add" aria-label="הוספת אויב">${I('plus')}</button>
+ <button class="go" data-a="next">${f.phase===0?'לתור הגיבורים':f.phase===1?'לתור האויבים':'…'}</button>`;
+ return top(f.kind==='boss'?'קרב בוס':f.kind==='elite'?'קרב עילית':'קרב',D.n,'')+`<div class="top" style="padding-top:0">${extra}</div>
+ <div class="field"><section class="side h">${col(hk,0,'אחורה','shield')}${col(hf,0,'קדימה','sword')}</section>
+ <section class="side e">${col(ef,0,'קדימה','sword')}${col(ek,0,'אחורה','shield')}</section></div>`}
+function renderOverlay(){const u=g.ui,f=g.fight;
+ if(f&&g.screen==='fight'){
+  if(f.wipe)return `<div class="ov"><div class="sheet"><div class="bigic">${I('star')}</div><h1>כולם רואים כוכבים!</h1><p>אף אחד לא מת. הגיבורים מתעוררים במדורה האחרונה (או בכניסה למבוך) עם חצי חיים, והחדר הזה מתאפס ומחכה להם.</p><button class="go" data-a="wake">${I('hand')} מתעוררים!</button></div></div>`;
+  if(f.won){const last=f.kind==='boss',txt=f.kind==='elite'?'כל גיבור שולף 2 קלפי שלל ושומר אחד':last?'כל גיבור שולף שלל מהדרגה הבאה':f.kind==='event'?'כל הכבוד!':'כל גיבור שולף קלף שלל אחד';
+   return `<div class="ov"><div class="sheet"><div class="bigic">${I(last?'crown':'chest')}</div><h1>${last?'הבוס הובס!':'ניצחון!'}</h1><p>${txt}</p><button class="go" data-a="won">${last?(g.dungeon<2?'למבוך הבא':'לסיום'):'חזרה למפה'}</button></div></div>`}
+  const q=f.phase===2&&qHead();
+  if(q){const {e,n}=q,E=EN[e.type];
+   const open=u&&u.k==='why',why=open?whyList(n):'';
+   if(n.k==='atk'){const can=legalTargets(n),ok=h=>can.includes(h);
+    return `<div class="ov"><div class="sheet"><div class="big">${creature(e.type)}</div><h2>${E.n}: ${n.t}</h2><button class="intent atk" data-a="why" aria-expanded="${!!open}" style="margin:8px 0;padding-inline:34px">${chip({...n,t:''})}${I('q','qm')}</button>${why}
+    <p>מגלגלים את הגולה… מי נפגע?</p><div class="targets">${g.heroes.map((h,i)=>`<button style="--c:${h.c}" data-a="hit" data-i="${i}" ${ok(h)?'':'disabled'}>${heroSvg(h.cls,h.c)}${CLASSES[h.cls].n}</button>`).join('')}</div>
+    <div class="row2"><button data-a="hit" data-i="-1">אף אחד</button><button data-a="undo" ${hist.length?'':'disabled'}>${I('undo')} ביטול</button></div></div></div>`}
+   return `<div class="ov"><div class="sheet"><div class="big">${creature(e.type)}</div><h2>${E.n}</h2><button class="intent ${n.k}" data-a="why" aria-expanded="${!!open}" style="margin:10px 0;padding:10px 34px">${chip(n)}${I('q','qm')}</button>${why}
+    <div class="row2"><button class="go" data-a="fx">בוצע</button><button data-a="skip">דילוג</button><button data-a="undo" ${hist.length?'':'disabled'}>${I('undo')}</button></div></div></div>`}
+ }
+ if(!u)return '';
+ if(u.k==='pad'){const isH=u.t==='h',x=isH?g.heroes[u.id]:g.fight.enemies.find(e=>e.id===u.id);if(!x)return '';
+  const name=isH?CLASSES[x.cls].n:EN[x.type].n,m=u.m||'dmg';
+  return `<div class="ov" data-a="close"><div class="sheet" data-stop="1"><div class="big" style="width:100px;height:100px">${isH?heroSvg(x.cls,x.c):creature(x.type)}</div><h2>${name} · ${x.hp}/${x.max}</h2>
+  <div class="tabs">${[['dmg','sword','פגיעה'],['heal','heart','ריפוי'],['shd','shield','מגן']].map(t=>`<button class="${m===t[0]?'on':''}" data-a="mode" data-m="${t[0]}">${I(t[1])}${t[2]}</button>`).join('')}</div>
+  <div class="nums">${Array.from({length:12},(_,k)=>`<button data-a="num" data-v="${k+1}">${m==='dmg'?'−':'+'}${m==='dmg'&&u.x2?(k+1)*2:k+1}</button>`).join('')}</div>
+  <div class="row2">${m==='shd'&&isH?`<button data-a="arm" class="${u.arm?'go':''}">${u.arm?'שריון: כל הקרב':'מיוחד: הסיבוב הזה'}</button>`:''}${m==='shd'?`<button data-a="shd0">איפוס מגן</button>`:''}${!isH&&m==='dmg'?`<button data-a="x2" class="${u.x2?'go':''}">חולשה ×2</button>`:''}${!isH&&m==='dmg'&&x.shield>0&&g.heroes.some(h=>h.cls==='wizard')?`<button data-a="pierce" class="${u.pierce?'go':''}" aria-pressed="${!!u.pierce}">${I('magic')} קסם: עובר מגן</button>`:''}<button data-a="close">סגירה</button></div></div></div>`}
+ if(u.k==='hero'){const h=g.heroes[u.id];if(!h)return '';const S=SKILLS[h.cls];
+  return `<div class="ov" data-a="close"><div class="sheet" data-stop="1"><div style="display:flex;justify-content:center;margin-bottom:8px"><img class="hi" src="img/${h.cls}.jpg" alt="" style="--c:${h.c};width:120px;height:150px"></div><h2>${CLASSES[h.cls].n}</h2>
+  <div style="margin-top:8px"><button class="hit play" data-a="play" data-s="atk-${h.cls}" aria-label="השמעת התקפה">${I('sound')}${I(S.w)}תוקף עם ${WEAK[S.w]}, ${S.at}</button><span class="hit">${I('heart')}${h.max} חיים</span></div>
+  <ul class="why skills">${S.s.map(([n,k,d],i)=>`<li><div><b>${n}</b> <small>${k} · ${WHEN[k]}</small><br>${d}</div>${i?`<button class="play" data-a="play" data-s="${i===1?'sp':'su'}-${h.cls}" aria-label="השמעת ${n}">${I('sound')}</button>`:''}</li>`).join('')}</ul>
+  <div class="row2"><button class="go" data-a="close">הבנתי</button></div></div></div>`}
+ if(u.k==='info'){const e=f&&f.enemies.find(x=>x.id===u.id),n=e&&e[u.s];if(!n)return '';const hits=n.k==='atk'||n.k==='aoe',now=hits?legalTargets(n):[];
+  return `<div class="ov" data-a="close"><div class="sheet" data-stop="1"><div class="big" style="width:100px;height:100px">${creature(e.type)}</div><h2>${EN[e.type].n}: ${n.t||KIND[n.k]}</h2>
+  ${whyList(n)}${hits?`<div class="now"><span>${n.k==='aoe'?'עכשיו ייפגעו:':'עכשיו יכולים להיפגע:'}</span>${now.map(h=>heroSvg(h.cls,h.c)).join('')||'<b>אף אחד</b>'}</div>`:''}
+  <div class="row2"><button class="go" data-a="close">הבנתי</button>${u.s==='int'?`<button data-a="ipad" data-id="${e.id}">שינוי הכוונה</button>`:''}</div></div></div>`}
+ if(u.k==='ipad'){const e=g.fight.enemies.find(x=>x.id===u.id);if(!e)return '';const m=u.m||(e.int&&e.int.k)||'atk';
+  return `<div class="ov" data-a="close"><div class="sheet" data-stop="1"><div class="big" style="width:100px;height:100px">${creature(e.type)}</div><h2>מה ${EN[e.type].n} עומד לעשות?</h2>
+  <div class="tabs">${[['atk','sword','תקיפה'],['def','shield','הגנה'],['spc','star','מיוחד']].map(t=>`<button class="${m===t[0]?'on':''}" data-a="imode" data-m="${t[0]}">${I(t[1])}${t[2]}</button>`).join('')}</div>
+  <div class="nums">${Array.from({length:12},(_,k)=>`<button data-a="iset" data-v="${k+1}">${k+1}</button>`).join('')}</div>
+  <div class="row2"><button data-a="iclear">בלי כוונה</button><button data-a="close">סגירה</button></div></div></div>`}
+ if(u.k==='add'){const D=DUNGEONS[g.dungeon],list=[...D.min,...D.reg,D.elite];
+  return `<div class="ov" data-a="close"><div class="sheet" data-stop="1"><h2>הוספת אויב</h2><div class="targets">${list.map(t=>`<button style="--c:var(--panel2);color:var(--ink)" data-a="addE" data-k="${t}">${creature(t)}${EN[t].n}</button>`).join('')}</div><div class="row2"><button data-a="close">סגירה</button></div></div></div>`}
+ if(u.k==='price'){const left=u.need-u.ch.length;return `<div class="ov"><div class="sheet"><h1>מחיר ההתעוררות</h1><p>בוחרים יחד ${u.need===1?'קלף אחד':u.need+' קלפים'}${left>0&&u.ch.length?` · עוד ${left}`:''}</p>
+  <div class="targets">${PRICES.map(c=>`<button data-a="price" data-k="${c.k}" style="--c:${u.ch.includes(c.k)?'var(--gold)':'var(--panel2)'};color:${u.ch.includes(c.k)?'#1a1020':'var(--ink)'};min-height:130px"><b style="font-size:20px">${c.n}</b><span style="font-weight:400;font-size:15px">${c.d}</span></button>`).join('')}</div>
+  <div class="row2"><button class="go" data-a="pay" ${left===0?'':'disabled'}>ממשיכים בהרפתקה</button></div></div></div>`}
+ if(u.k==='snd'){const S=Snd.set,row=(t,k,o)=>`<h3 style="margin-top:14px">${t}</h3><div class="tabs">${o.map(([v,n])=>`<button class="${S[k]===v?'on':''}" data-a="sndset" data-k="${k}" data-v="${v}" aria-pressed="${S[k]===v}">${n}</button>`).join('')}</div>`;
+  return `<div class="ov" data-a="close"><div class="sheet" data-stop="1"><h2>צלילים</h2>${row('מוזיקה','m',[[0,'כבויה'],[1,'חלשה'],[2,'חזקה']])}${row('אפקטים','s',[[0,'כבויים'],[1,'חלשים'],[2,'חזקים']])}
+  <p style="font-size:14px">מוזיקה וצלילים: Flare (CC BY-SA 3.0) ו־The Battle for Wesnoth (GPL v2+), בעיבוד קל. הרשימה המלאה בקובץ CREDITS.md.</p>
+  <div class="row2"><button class="go" data-a="close">סגירה</button></div></div></div>`}
+ if(u.k==='menu')return `<div class="ov" data-a="close"><div class="sheet" data-stop="1"><h2>להתחיל משחק חדש?</h2><p>המשחק הנוכחי יימחק.</p><div class="row2"><button class="go" data-a="new">משחק חדש</button><button data-a="close">ממשיכים</button></div></div></div>`;
+ return '';
+}
+
+/* ---------- events ---------- */
+function enterNode(i){const s=g.pos+1,nd=g.map.steps[s][i];g.pos=s;g.cur=i;g.map.visited.push([s,i]);
+ let t=nd.t;if(t==='q'){const r=Math.random();nd.r=r<.5?'event':r<.75?'fight':'treasure';t=nd.r}
+ if(t==='fight'||t==='elite'||t==='boss')startFight(t);
+ else if(t==='event'){g.room={t:'event',ev:Math.floor(Math.random()*EVENTS.length)};g.screen='room'}
+ else{g.room={t};g.screen='room'}}
+function toMap(){g.screen='map';g.room=null;g.fight=null;g.ui=null}
+document.addEventListener('click',ev=>{
+ const b=ev.target.closest('[data-a]');
+ if(!b){if(g.ui&&g.ui.k==='tip'&&!ev.target.closest('.tip')){g.ui=null;save();render()}return}
+ if(b.dataset.a==='close'&&ev.target.closest('[data-stop]')&&!ev.target.closest('button'))return;
+ const a=b.dataset.a,d={...b.dataset},before=JSON.stringify(g);
+ queueMicrotask(()=>{try{react(a,d,JSON.parse(before),before!==JSON.stringify(g))}catch(e){console.warn('sound',e)}});
+ switch(a){
+  case 'undo':return undo();
+  case 'rot':return act(()=>g.rot=!g.rot);
+  case 'menu':return act(()=>g.ui={k:'menu'});
+  case 'close':g.ui=null;save();return render();
+  case 'new':hist=[];g=fresh();save();return render();
+  case 'cnt':return act(()=>g.setup.n=+d.n);
+  case 'cls':return act(()=>g.setup.cls[+d.i]=d.k);
+  case 'start':return act(()=>{g.heroes=Array.from({length:g.setup.n},(_,i)=>{const c=g.setup.cls[i];return{cls:c,c:COLORS[i],max:CLASSES[c].hp,hp:CLASSES[c].hp,shield:0,poison:0,stuck:0,row:CLASSES[c].row}});g.wipes=0;g.snack=0;g.tired=0;g.lostTime=0;g.dungeon=0;g.map=makeMap(Date.now()>>>0);g.pos=-1;g.cur=null;g.screen='map'});
+  case 'enter':return act(()=>enterNode(+d.i));
+  case 'tomap':return act(toMap);
+  case 'camp':return act(()=>{g.heroes.forEach(h=>h.hp=d.k==='full'?h.max:Math.min(h.max,h.hp+5));toMap()});
+  case 'evdone':return act(()=>{const e=EVENTS[g.room.ev];g.heroes.forEach(h=>{if(e.heal)h.hp=Math.min(h.max,h.hp+e.heal);if(e.dmg&&h.hp>0)h.hp=Math.max(1,h.hp-e.dmg)});toMap()});
+  case 'evfight':return act(()=>{startFight('fight');g.fight.kind='event'});
+  case 'pad':return act(()=>g.ui={k:'pad',t:d.t,id:d.t==='h'?+d.id:d.id,m:d.m||'dmg'});
+  case 'mode':return act(()=>g.ui.m=d.m);
+  case 'num':return act(()=>{const u=g.ui,v=+d.v,x=u.t==='h'?g.heroes[u.id]:g.fight.enemies.find(e=>e.id===u.id);
+   if(u.m==='heal')x.hp=Math.min(x.max,x.hp+v);else if(u.m==='shd'){if(u.t==='h'&&!u.arm)x.tsh=(x.tsh||0)+v;else x.shield+=v}else if(u.t==='h')heroDmg(x,v);else enemyDmg(x,u.x2?v*2:v,u.pierce)
+   g.ui=null;checkEnd()});
+  case 'play':return; // the sound itself is played by react()
+  case 'snd':g.ui={k:'snd'};save();return render();
+  case 'sndset':Snd.change(d.k,+d.v);return render();
+  case 'info':g.ui={k:'info',id:d.id,s:d.s};save();return render();
+  case 'hero':if(ev.target.closest('.tools,.tip'))return; // a near miss on a button is not a tap on the card
+   g.ui={k:'hero',id:+d.id};save();return render();
+  case 'tip':g.ui=tipOpen(d.t,d.id)?null:{k:'tip',t:d.t,id:d.id};save();render();return document.querySelector('.tip')?.scrollIntoView({block:'nearest'});
+  case 'why':g.ui=g.ui&&g.ui.k==='why'?null:{k:'why'};save();return render();
+  case 'ipad':return act(()=>g.ui={k:'ipad',id:d.id});
+  case 'imode':return act(()=>g.ui.m=d.m);
+  case 'iset':return act(()=>{const e=g.fight.enemies.find(x=>x.id===g.ui.id),e0=e.int,k=g.ui.m||(e0&&e0.k)||'atk';e.int={k:k==='spc'?'spc':k,v:+d.v,t:''};g.ui=null});
+  case 'x2':return act(()=>g.ui.x2=!g.ui.x2);
+  case 'pierce':return act(()=>g.ui.pierce=!g.ui.pierce);
+  case 'shd0':return act(()=>{const u=g.ui,x=u.t==='h'?g.heroes[u.id]:g.fight.enemies.find(e=>e.id===u.id);x.shield=0;x.tsh=0;g.ui=null});
+  case 'arm':return act(()=>g.ui.arm=!g.ui.arm);
+  case 'psn':return act(()=>{const h=g.heroes[+d.id];h.poison=h.poison?0:2});
+  case 'stk':return act(()=>{const h=g.heroes[+d.id];h.stuck=h.stuck?0:1});
+  case 'angry':return act(()=>{const e=g.fight.enemies.find(x=>x.id===d.id);e.angry=e.angry?0:1});
+  case 'fx':return act(applyFx);
+  case 'skip':return act(finishStep);
+  case 'wake':return act(wake);
+  case 'price':return act(()=>{const u=g.ui,i=u.ch.indexOf(d.k);if(i>=0)u.ch.splice(i,1);else if(u.ch.length<u.need)u.ch.push(d.k)});
+  case 'pay':return act(payPrice);
+  case 'iclear':return act(()=>{g.fight.enemies.find(x=>x.id===g.ui.id).int=null;g.ui=null});
+  case 'roll':return act(rollIntents);
+  case 'add':return act(()=>g.ui={k:'add'});
+  case 'addE':return act(()=>{g.fight.enemies.push(mkEnemy(d.k,EN[d.k].kind==='min'?'back':'front'));g.fight.won=false;g.ui=null});
+  case 'del':return act(()=>{g.fight.enemies=g.fight.enemies.filter(e=>e.id!==d.id);checkEnd()});
+  case 'erow':return act(()=>{const e=g.fight.enemies.find(x=>x.id===d.id);e.row=e.row==='front'?'back':'front'});
+  case 'hrow':return act(()=>{const h=g.heroes[+d.id];h.row=h.row==='front'?'back':'front'});
+  case 'up':return act(()=>{const h=g.heroes[+d.id];h.hp=Math.min(h.max,+d.v)});
+  case 'next':return act(nextPhase);
+  case 'hit':return act(()=>hit(+d.i));
+  case 'won':return act(()=>{g.heroes.forEach(h=>{if(h.hp<=0)h.hp=Math.min(h.max,3);h.poison=0;h.stuck=0});if(g.fight.kind==='boss'){if(g.dungeon<2){g.dungeon++;g.wipes=0;g.snack=0;g.map=makeMap(Date.now()>>>0);g.pos=-1;g.cur=null;toMap()}else{g.fight=null;g.screen='end'}}else toMap()});
+ }
+});
+
+function start(data){
+ let s=data&&data.screen?data:null;
+ if(!s){try{s=JSON.parse(localStorage.getItem(KEY))}catch(e){}}
+ g=s&&s.screen?s:fresh();
+ render();
+}
+start();
+}
+</script>
+</body>
+</html>
