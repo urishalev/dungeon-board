@@ -213,6 +213,24 @@ svg.i{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2;stroke
 .gold svg.i,.gear svg.i{width:18px;height:18px}
 .gear{display:inline-flex;align-items:center;gap:2px;border-radius:10px;padding:2px 6px;font-weight:800;font-size:14px;background:#4b3410;color:#ffe7b0}
 .chip{flex-wrap:wrap}
+/* the bag of scrolls and potions */
+.hprow{display:flex;align-items:center;justify-content:space-between;gap:4px}
+.bagb{position:relative;min-height:44px;min-width:48px;padding:2px 8px;gap:3px;background:#4b3410;border-color:var(--gold);color:#ffe7b0;font-weight:800;font-size:17px}
+.bagb.none{background:none;border-color:var(--line);color:var(--dim)}
+.hprow .hp{white-space:nowrap}
+.d1 .bagb,.d2 .bagb{min-height:38px;min-width:0;width:40px;flex:none;padding:0;font-size:13px}.d2 .bagb{min-height:32px;width:34px}
+.d1 .bagb b,.d2 .bagb b{position:absolute;bottom:-3px;inset-inline-end:-3px;min-width:18px;border-radius:9px;background:var(--gold);color:#2a1a05;line-height:18px;text-align:center}
+.d1 .bagb.none b,.d2 .bagb.none b{display:none}
+.d1 .hprow .hp,.d2 .hprow .hp{gap:3px;min-width:0}.d1 .hprow .hp svg.i,.d2 .hprow .hp svg.i{width:20px}.d1 .hprow .hp small,.d2 .hprow .hp small{font-size:13px}
+.d2 .bagb svg.i{width:20px;height:20px}
+.didit{position:absolute;top:4px;inset-inline-start:4px;width:26px;height:26px;border-radius:50%;background:#30a46c;color:#fff;font-weight:800;font-size:17px;display:flex;align-items:center;justify-content:center;border:2px solid #fff}
+.d2 .didit{width:21px;height:21px;font-size:13px}
+.chipw{display:flex;flex:1;gap:6px;min-width:200px}.chipw .bagb{min-height:60px}
+.items{list-style:none;margin:10px 0;padding:0;display:grid;gap:8px;text-align:start}
+.items li{display:flex;align-items:center;gap:10px;background:#00000040;border-radius:16px;padding:8px 12px}
+.items li>svg.i{width:34px;height:34px;color:var(--gold)}
+.items li>div{flex:1}.items small{color:var(--dim);font-size:15px;display:block}.items .no{color:#ffb0a0}.items .tipx{color:var(--gold)}
+.scrolls button{background:#4b3410;border-color:var(--gold);color:#ffe7b0;font-size:18px;min-height:60px}.scrolls small{display:block;font-size:14px}
 /* merchant */
 .room.shop{min-height:0;padding-bottom:10px}
 .shop .sheet{width:min(1040px,100%);padding:14px 18px}
@@ -421,7 +439,7 @@ function startFight(kind){
  g.fight={kind,round:1,phase:0,enemies:list,queue:[],deck:{},wipe:false,won:false,lost:g.lostTime?1:0,hurt:{},seed:Date.now()%1e6};
  g.lostTime=0;
  const tired=g.tired>0;if(tired)g.tired--;
- g.heroes.forEach(x=>{x.shield=x.hp>0?(x.cls==='knight'?2:0)+2*(x.ar||0):0;x.tsh=0;x.poison=0;x.stuck=0;x.spUsed=0;x.owl=0;x.strong=0;if(tired&&x.hp>0)x.hp=Math.max(1,x.hp-3)});
+ g.heroes.forEach(x=>{x.shield=x.hp>0?(x.cls==='knight'?2:0)+2*(x.ar||0):0;x.tsh=0;x.poison=0;x.stuck=0;x.spUsed=0;x.owl=0;x.strong=0;x.did=0;x.suWait=0;if(tired&&x.hp>0)x.hp=Math.max(1,x.hp-3)});
  g.screen='fight';
 }
 const alive=()=>g.fight.enemies.filter(e=>e.hp>0);
@@ -449,7 +467,7 @@ function qHead(){const f=g.fight;if(!f.queue.length)return null;const [id,sl]=f.
 function advanceQueue(){const f=g.fight;
  while(f.queue.length){const q=qHead();if(!q||q.e.hp<=0||!q.n){f.queue.shift();continue}return}
  // end of round: poison ticks, Stuck counts down (enemies set it to 2, so it holds through the heroes' next turn)
- g.heroes.forEach(h=>{if(h.poison>0&&h.hp>0){h.hp-=1;h.poison--}h.stuck=Math.max(0,(h.stuck||0)-1);h.tsh=0});
+ g.heroes.forEach(h=>{if(h.poison>0&&h.hp>0){h.hp-=1;h.poison--}h.stuck=Math.max(0,(h.stuck||0)-1);h.tsh=0;h.did=0;h.suWait=0});
  f.enemies.forEach(e=>{e.int=null;e.int2=null;e.frozen=0});f.taunt=null;f.hurt={};f.round++;f.phase=0;f.lost=0;checkEnd();
 }
 /* Lost Time in no-parent mode: the enemies' free round follows the roll directly (a parent does this by hand) */
@@ -481,10 +499,47 @@ const earn=k=>g.heroes.forEach(h=>h.gold=(h.gold||0)+GOLD[k]);
 /* the merchant's gift at the entrance to dungeons 2 and 3: nobody falls more than one tier behind */
 const gifts=t=>g.heroes.flatMap(h=>[['wp',ARMS[h.cls]],['ar','שריון']].filter(([k])=>(h[k]||0)<t).map(([k,n])=>({h,k,n:`${n} ${TIER[t]} ל${CLASSES[h.cls].n}`})));
 function setGear(h,k,v){if(k==='ar'&&g.fight&&h.hp>0)h.shield=Math.max(0,h.shield+2*(v-(h.ar||0)));h[k]=v}
-function buy(k){const h=g.heroes[g.room.who||0],t=g.dungeon+1,G=GOODS.find(x=>x[0]===k),cost=G?G[2]:k==='el'?ELIXIR.cost:GEAR;if((h.gold||0)<cost)return;h.gold-=cost;
+function buy(k){const h=g.heroes[g.room.who||0],t=g.dungeon+1,G=GOODS.find(x=>x[0]===k),cost=G?G[2]:k==='el'?ELIXIR.cost:GEAR;if((h.gold||0)<cost||G&&k!=='trinket'&&bagOf(h).length>=BAG)return;h.gold-=cost;
  if(k==='trinket')h.tr=t;
- if(G)(g.room.got=g.room.got||[]).push([g.room.who||0,k]);else setGear(h,k,k==='el'?1:t)}
-function payPrice(){g.ui.ch.forEach(k=>{if(k==='tired')g.tired=2;if(k==='lost')g.lostTime=1;if(k==='snack')g.snack=(g.snack||0)+1});g.ui=null}
+ else if(G)(h.bag=h.bag||[]).push([k,t]);else setGear(h,k,k==='el'?1:t)}
+/* ---------- the bag: up to 3 scrolls and potions, each [key of GOODS, tier] ---------- */
+const BAG=3,bagOf=h=>h.bag||[],goods=k=>GOODS.find(x=>x[0]===k);
+const itName=([k,t])=>`${goods(k)[3][t-1]} ${TIER[t]}`,itText=([k,t])=>goods(k)[4][t-1];
+const isAtk=k=>k==='bolt'||k==='fire',SCROLL={bolt:[0,4,7,10],fire:[0,2,4,6]};
+/* did: the hero's attack move this turn, spent on an attack ('atk') or on a scroll or potion ('item') */
+const didText=h=>h.did==='atk'?'כבר תקף בתור הזה':h.did?'כבר השתמש במגילה או בשיקוי בתור הזה':'';
+const inFight=()=>!!g.fight&&g.screen==='fight';
+/* why this hero can't use this item now, or ''. el is the Super Potion */
+function noUse(h,k){
+ if(!inFight())return k==='potion'||k==='anti'?(h.hp>0?'':'רואה כוכבים'):'רק בקרב';
+ if(h.hp<=0)return'רואה כוכבים';
+ if(g.fight.phase!==1)return'רק בתור הגיבורים';
+ if(h.did)return didText(h);
+ if(k==='waking'&&!g.heroes.some(x=>x.hp<=0))return'אף אחד לא רואה כוכבים';
+ if(k==='el'&&!h.suUsed)return'כוח־העל עוד לא נוצל';
+ return''}
+/* why a potion can't go to this hero, or '' */
+function noDrink(h,x,[k,t]){
+ if(x.hp<=0)return'רואה כוכבים';
+ if(inFight()&&x.row!==h.row)return'בשורה אחרת';
+ if(x.hp>=x.max&&!x.poison&&!(k==='anti'&&(t>1&&x.stuck||t>2&&inFight())))return'חיים מלאים';
+ return''}
+function spend(h,n){h.bag.splice(n,1);if(inFight())h.did='item'}
+function useItem(d){const u=g.ui,h=g.heroes[u.id],it=h.bag[u.n],[k,t]=it,x=g.heroes[+d.i],heal=(y,v)=>y.hp=Math.min(y.max,y.hp+v);
+ if(noUse(h,k))return;
+ if(k==='waking')(t===1?[x]:g.heroes.filter(y=>y.hp<=0)).forEach(y=>y.hp=t===3?y.max:Math.min(y.max,6));
+ else{x.poison=0;if(k==='potion')heal(x,[0,4,7,99][t]);else{heal(x,[0,2,4,6][t]);if(t>1)x.stuck=0;if(t>2&&inFight())x.tsh=(x.tsh||0)+3}}
+ spend(h,u.n);g.ui=null}
+/* an attack scroll does its own damage: no weapon, weakness or Strengthen, but Dizzy still counts, and Shield soaks it */
+const scrollHit=(e,[k,t])=>SCROLL[k][t]+(e.dizzy?3:0);
+function castScroll(n){const u=g.ui,h=g.heroes[u.by],it=h.bag[n],f=g.fight;if(noUse(h,it[0]))return;
+ (it[0]==='fire'?alive():f.enemies.filter(e=>e.id===u.id)).forEach(e=>{const v=scrollHit(e,it);e.dizzy=0;enemyDmg(e,v)});
+ spend(h,n);g.ui=null;checkEnd()}
+/* the Super comes back, but the potion was this turn's move, so it waits for the next turn */
+function drinkEl(h){if(noUse(h,'el'))return;h.el=0;h.suUsed=0;h.suWait=1;h.did='item';g.ui=null}
+/* the Dropped Bag price: each hero who carries something picks one thing to lose */
+function dropNext(i){while(i<g.heroes.length&&!bagOf(g.heroes[i]).length)i++;g.ui=i<g.heroes.length?{k:'drop',id:i}:null}
+function payPrice(){const bag=g.ui.ch.includes('bag');g.ui.ch.forEach(k=>{if(k==='tired')g.tired=2;if(k==='lost')g.lostTime=1;if(k==='snack')g.snack=(g.snack||0)+1});g.ui=null;if(bag)dropNext(0)}
 
 /* ---------- what an intent does ---------- */
 /* the Knight who used Over Here! this round, while still standing: every attack goes to that Knight only */
@@ -540,6 +595,7 @@ function blocked(h,e){const says=t=>[e.int,e.int2].some(n=>n&&(n.t||'').startsWi
  if(melee(h)&&says('טיפוס'))return'מטפסת גבוה';
  if(melee(h)&&e.row!=='front'&&alive().some(x=>x.row==='front'))return'עומד מאחור';
  return''}
+const cantHit=(h,e)=>melee(h)&&h.row!=='front'?'צריך לעבור לחזית':blocked(h,e);
 /* weakness doubles a hit; elites and bosses resist, so on them it adds only half, rounded down */
 const tough=e=>EN[e.type].kind==='elite'||EN[e.type].kind==='boss';
 const weakHit=(e,v)=>tough(e)?Math.floor(v*1.5):v*2,weakTag=e=>tough(e)?'\u2066×1½\u2069':'×2';
@@ -556,7 +612,7 @@ function powHit(h,e,base,v=total(h,e,base)){e.dizzy=0;enemyDmg(e,v,h.cls==='wiza
  if(isWeak(h,e)&&!known(e)){const f=g.fight;(g.known=g.known||{})[e.type]=1;(f.found=f.found||[]).push(e.type)}}
 /* an ordinary attack from the enemy's sheet: the hero's weapon, weakness, Sharp Eye and Dizzy are all added here */
 function swing(d){const u=g.ui,h=g.heroes[u.by],e=g.fight.enemies.find(x=>x.id===u.id),w=WPN[h.wp||0];
- powHit(h,e,0,total(h,e,d.v==='steady'?w[2]:+d.v)+(u.cheer?1:0));g.ui=null;checkEnd()}
+ powHit(h,e,0,total(h,e,d.v==='steady'?w[2]:+d.v)+(u.cheer?1:0));h.did='atk';g.ui=null;checkEnd()}
 /* a tap that carries out the open power; d holds what was chosen */
 function usePower(d){const u=g.ui,h=g.heroes[u.id],p=POW[h.cls][u.s],f=g.fight,foe=id=>f.enemies.find(e=>e.id===id);
  const wild=+d.v,base=d.v==='steady'?WPN[h.wp||0][2]:wild;let more=null;
@@ -635,6 +691,7 @@ function react(a,d,o,changed){
   case 'tomap':if(o.room&&o.room.t==='treasure'){P('coins');return}
   case 'pay':P('card');return;
   case 'camp':case 'drink':P('heal');return;
+  case 'use':P('card');t=.25;break;
   case 'roll':case 'owlgo':P('reveal');return;
   case 'rid':P(g.room.ok?'coins':'tap');return;
   case 'next':P(f.phase===1?'hero-turn':f.phase===2?'enemy-turn':'tap');break;
@@ -648,8 +705,9 @@ function react(a,d,o,changed){
    else P({angry:'angry',back:'move',stuck:'web',swap:'wings',summon:n.e==='goblin'?'horn':'roar-spiderQueen'}[n.fx]||y+'-atk');
    break}
  }
- const did=['abdie','abgo','abheal','swing'].includes(a),deals=a==='num'||did;
- if(did){const u=o.ui,sw=a==='swing',c=o.heroes[sw?u.by:u.id].cls;P(u.second||sw?'atk-'+c:u.s+'-'+c);t=.5}
+ const did=['abdie','abgo','abheal','swing','scroll'].includes(a),deals=a==='num'||did;
+ if(a==='scroll'){P(o.heroes[o.ui.by].bag[+d.n][0]==='fire'?'dragonfire':'sp-wizard');t=.5}
+ else if(did){const u=o.ui,sw=a==='swing',c=o.heroes[sw?u.by:u.id].cls;P(u.second||sw?'atk-'+c:u.s+'-'+c);t=.5}
  let any=false;const at=(n,x=0)=>{any=true;P(n,t+x)};
  const was=o.heroes,H=g.heroes;
  if(was.length===H.length){const some=fn=>H.some((h,i)=>fn(h,was[i])),sh=h=>h.shield+(h.tsh||0);
@@ -703,7 +761,7 @@ function fitField(){const F=app.querySelector('.field');if(!F)return;
   cols.forEach((c,k)=>{c.style.setProperty('--n',n[k]||1);c.parentNode.style.flexGrow=w[k]});
   sides.forEach(s=>{s.style.flexGrow=inside(s).reduce((a,c)=>a+w[cols.indexOf(c)],0);size(s,f)})};
  const over=e=>e.scrollWidth>e.clientWidth+1;
- const fits=s=>inside(s).every(c=>c.scrollHeight<=c.clientHeight+1&&!over(c)&&[...c.querySelectorAll('.card,.tools,.tools button,.nm')].every(e=>!over(e)));
+ const fits=s=>inside(s).every(c=>c.scrollHeight<=c.clientHeight+1&&!over(c)&&[...c.querySelectorAll('.card,.tools,.tools button,.nm,.hprow')].every(e=>!over(e)));
  /* within a fight the cards only get smaller, so they don't jump back and forth between taps */
  const key=[g.fight.seed,innerWidth,innerHeight,FS.on(),g.rot,N].join(),same=lastFit.key===key;
  let i=same?lastFit.i:0;
@@ -728,7 +786,8 @@ function top(title,sub,extra=''){return `<div class="top"><h2>${title}${sub?` <s
  ${sndBtn()}${fullBtn()}
  <button data-a="rot" aria-label="סיבוב המסך">${I('rot')}</button>
  <button data-a="menu" aria-label="משחק חדש">${I('x')}</button></div>`}
-function heroChip(h,i){return `<button class="chip" style="--c:${h.c}" data-a="pad" data-t="h" data-id="${i}">${heroSvg(h.cls,h.c)}<b>${h.hp}</b><span class="sub">/ ${h.max}</span>${h.hp<=0?'<span class="sub">Zzz</span>':''}${purse(h)}${gearTags(h)}</button>`}
+const bagBtn=(h,i)=>{const n=bagOf(h).length+(h.el?1:0);return `<button class="bagb ${n?'':'none'}" data-a="bag" data-id="${i}" aria-label="התיק: ${n} מגילות ושיקויים" title="מגילות ושיקויים">${I('bag')}<b>${n}</b></button>`};
+function heroChip(h,i){return `<div class="chipw"><button class="chip" style="--c:${h.c}" data-a="pad" data-t="h" data-id="${i}">${heroSvg(h.cls,h.c)}<b>${h.hp}</b><span class="sub">/ ${h.max}</span>${h.hp<=0?'<span class="sub">Zzz</span>':''}${purse(h)}${gearTags(h)}</button>${bagBtn(h,i)}</div>`}
 const purse=h=>`<span class="gold" title="מטבעות">${I('coin')}${h.gold||0}</span>`;
 const gearTag=(h,k)=>h[k]?`<span class="gear" title="${k==='wp'?ARMS[h.cls]:'שריון'} ${TIER[h[k]]}">${I(k==='wp'?SKILLS[h.cls].w:'shield')}&lrm;+${k==='wp'?h.wp:2*h.ar}</span>`:'';
 const gearTags=h=>gearTag(h,'wp')+gearTag(h,'ar')+(h.tr?`<span class="gear" title="${TRINKET[h.tr-1]}">${I(h.tr===2?'owl':'magic')}</span>`:'')+(h.el?`<span class="gear" title="${ELIXIR.n}">${I('bolt')}</span>`:'');
@@ -754,13 +813,12 @@ function renderSetup(){const s=g.setup;
  <div class="row2" style="margin-top:18px"><button class="go" data-a="start" style="font-size:22px;min-width:220px">יוצאים להרפתקה!</button></div>
  <p class="note">צבע כל גיבור תואם למושב שלו בפסל. המספרים לפי טיוטת החוקים. <a href="credits.html" style="color:inherit">קרדיטים לתמונות ולצלילים</a></p></div>`}
 function renderShop(){const r=g.room,who=r.who||0,h=g.heroes[who],t=g.dungeon+1,gold=h.gold||0;
- const item=(k,ic,n,x,cost,has)=>`<button data-a="buy" data-k="${k}" ${has||gold<cost?'disabled':''}>${I(ic)}<b>${n}</b><small>${x}</small>${has?'<span class="gold">יש לך!</span>':`<span class="gold">${I('coin')}${cost}</span>`}</button>`;
- const got=g.heroes.map((x,i)=>{const c={};(r.got||[]).filter(y=>y[0]===i).forEach(y=>c[y[1]]=(c[y[1]]||0)+1);const l=Object.entries(c).map(([k,n])=>GOODS.find(y=>y[0]===k)[3][t-1]+(n>1?' ×'+n:''));return l.length?`<b>${CLASSES[x.cls].n}:</b> ${l.join(', ')}`:''}).filter(Boolean);
+ const full=bagOf(h).length>=BAG,item=(k,ic,n,x,cost,has,packs)=>`<button data-a="buy" data-k="${k}" ${has||gold<cost||packs&&full?'disabled':''}>${I(ic)}<b>${n}</b><small>${x}</small>${has?'<span class="gold">יש לך!</span>':packs&&full?'<span class="gold">התיק מלא</span>':`<span class="gold">${I('coin')}${cost}</span>`}</button>`;
  return top(DUNGEONS[g.dungeon].n,'')+`<div class="room shop"><div class="sheet"><h1>הסוחר</h1>
  <div class="buyers">${g.heroes.map((x,i)=>`<button class="${i===who?'on':''}" style="--c:${x.c}" data-a="buyer" data-i="${i}" aria-pressed="${i===who}">${heroSvg(x.cls,x.c)}<span>${CLASSES[x.cls].n}<br>${purse(x)}</span>${gearTags(x)}</button>`).join('')}</div>
- <div class="goods">${item('wp',SKILLS[h.cls].w,`${ARMS[h.cls]} ${TIER[t]}`,`<span dir="ltr">+${t}</span> נזק בכל מכה${t===3?', ומכה בטוחה שווה 4':''}`,GEAR,(h.wp||0)>=t)}${item('ar','shield',`שריון ${TIER[t]}`,`${2*t} מגן בתחילת כל קרב`,GEAR,(h.ar||0)>=t)}${GOODS.map(x=>item(x[0],x[0]==='trinket'&&t===2?'owl':x[1],x[3][t-1],x[4][t-1]+(x[0]==='trinket'&&h.tr&&h.tr!==t?` (במקום ${TRINKET[h.tr-1]})`:''),x[2],x[0]==='trinket'&&h.tr===t)).join('')}${item('el','bolt',ELIXIR.n,ELIXIR.d,ELIXIR.cost,h.el)}</div>
- <p class="took">${got.length?`קחו מקלפי ה${TIER[t]}: ${got.join(' · ')}`:`נשק, שריון, קמע ו${ELIXIR.n} נשמרים בטאבלט. על שיקוי אחר, מגילה או קמע לוקחים קלף.`}</p>
- <div class="row2"><button class="go" data-a="tomap">להתראות, סוחר!</button></div></div></div>`}
+ <div class="goods">${item('wp',SKILLS[h.cls].w,`${ARMS[h.cls]} ${TIER[t]}`,`<span dir="ltr">+${t}</span> נזק בכל מכה${t===3?', ומכה בטוחה שווה 4':''}`,GEAR,(h.wp||0)>=t)}${item('ar','shield',`שריון ${TIER[t]}`,`${2*t} מגן בתחילת כל קרב`,GEAR,(h.ar||0)>=t)}${GOODS.map(x=>item(x[0],x[0]==='trinket'&&t===2?'owl':x[1],x[3][t-1],x[4][t-1]+(x[0]==='trinket'&&h.tr&&h.tr!==t?` (במקום ${TRINKET[h.tr-1]})`:''),x[2],x[0]==='trinket'&&h.tr===t,x[0]!=='trinket')).join('')}${item('el','bolt',ELIXIR.n,ELIXIR.d,ELIXIR.cost,h.el)}</div>
+ <p class="took">${bagOf(h).length?`<b>בתיק של ה${CLASSES[h.cls].n} (${bagOf(h).length}/${BAG}):</b> ${bagOf(h).map(itName).join(', ')}`:`התיק של ה${CLASSES[h.cls].n} ריק. יש בו מקום ל־${BAG} מגילות או שיקויים.`}<br>הטאבלט זוכר את כל מה שקונים.</p>
+ <div class="row2"><button data-a="bag" data-id="${who}">${I('bag')} לפתוח את התיק</button><button class="go" data-a="tomap">להתראות, סוחר!</button></div></div></div>`}
 function renderRoom(){const r=g.room;let ic,t,d,btn;
  if(r.t==='shop')return renderShop();
  if(r.t==='treasure'){ic='chest';t='תיבת אוצר';d=`כל גיבור מקבל ${GOLD.treasure} מטבעות`;btn=`<button class="go" data-a="tomap">${I('coin')} לוקחים!</button>`}
@@ -778,7 +836,8 @@ const SKILLS={
 const WHEN={'קבוע':'עובד תמיד','מיוחד':'פעם אחת בכל קרב','כוח־על':'פעם אחת בכל מבוך'};
 /* the buttons under a card, explained: [icon, name, what it does] */
 const TIPS={
- h:[['move','החלפת שורה','מעביר את הגיבור בין החזית לאחור. מותר פעם אחת בכל תור.'],
+ h:[['bag','התיק','המגילות והשיקויים של הגיבור. להשתמש באחד מהם נחשב כמו לתקוף: בכל תור או זה או זה.'],
+  ['move','החלפת שורה','מעביר את הגיבור בין החזית לאחור. מותר פעם אחת בכל תור.'],
   ['shield','מגן','מוסיף מגן, שסופג נזק לפני החיים.'],
   ['drop','רעל','מסמן שהגיבור מורעל. הטאבלט מוריד לו 1 חיים בסוף כל סיבוב, 2 סיבובים. לחיצה נוספת מנקה את הרעל.'],
   ['web','תקוע','מסמן שהגיבור תקוע בקורים ולא יכול להחליף שורה. לחיצה נוספת משחררת אותו.']],
@@ -797,11 +856,11 @@ function enemyCard(e){const E=EN[e.type],f=g.fight;
  ${e.int2?`<button class="intent ${e.int2.k} ${e.frozen?'frozen':''}" data-a="info" data-s="int2" data-id="${e.id}">${chip(seen(e,e.int2))}${I('q','qm')}</button>`:''}
  <div class="tools"><button data-a="erow" data-id="${e.id}" aria-label="החלפת שורה" title="החלפת שורה">${I('move')}</button><button data-a="angry" data-id="${e.id}" class="${e.angry?'on':''}" aria-label="כועס" title="כועס">${I('fire')}</button><button data-a="del" data-id="${e.id}" aria-label="הסרה" title="הסרה">${I('x')}</button>${askBtn('e',e.id)}</div>`:''}</div>`}
 function heroCard(h,i){const ko=h.hp<=0,cleric=g.heroes.some(x=>x.cls==='healer'&&x.hp>0);
- return `<div class="card hero ${ko?'ko':''}" data-a="hero" data-id="${i}" style="--c:${h.c}">${heroSvg(h.cls,h.c)}${ko?'<span class="zz">Zzz</span>':''}
+ return `<div class="card hero ${ko?'ko':''}" data-a="hero" data-id="${i}" style="--c:${h.c}">${heroSvg(h.cls,h.c)}${ko?'<span class="zz">Zzz</span>':h.did?`<span class="didit" title="${didText(h)}">✓</span>`:''}
  <div class="nm"><span>${CLASSES[h.cls].n}</span><span class="tags">${h.poison?`<span class="psn">${I('drop')}${h.poison}</span>`:''}${gearTag(h,'wp')}${h.strong?`<span class="str" title="מחוזק: 2 נזק נוסף בכל מכה">${I('up')}&lrm;+2</span>`:''}${taunter()===h?`<span class="ang" title="כל האויבים תוקפים אותו">${I('taunt')}</span>`:''}${h.stuck?`<span class="stk">${I('web')}</span>`:''}${h.shield+(h.tsh||0)?`<span class="shd">${I('shield')}${h.shield+(h.tsh||0)}</span>`:''}</span></div>
- <button class="hp" data-a="pad" data-t="h" data-id="${i}">${I('heart')}${h.hp}<small>/ ${h.max}</small></button>
+ <div class="hprow"><button class="hp" data-a="pad" data-t="h" data-id="${i}">${I('heart')}${h.hp}<small>/${h.max}</small></button>${bagBtn(h,i)}</div>
  <div class="bar"><i style="width:${100*h.hp/h.max}%"></i></div>
- ${ko?'':`<div class="tools pow">${['sp','su'].map((s,k)=>{const used=h[s+'Used'],fill=s==='su'&&used&&h.el,n=fill?ELIXIR.n:SKILLS[h.cls].s[k+1][0];return `<button class="${s} ${used?'used':''} ${fill?'refill':''}" data-a="ab" data-id="${i}" data-s="${s}" aria-label="${n}${used&&!fill?' (כבר השתמשו)':''}">${I(fill?'bolt':POW[h.cls][s])}<span>${n}</span></button>`}).join('')}</div>`}
+ ${ko?'':`<div class="tools pow">${['sp','su'].map((s,k)=>{const used=h[s+'Used']||s==='su'&&h.suWait,fill=s==='su'&&used&&h.el,n=fill?ELIXIR.n:SKILLS[h.cls].s[k+1][0];return `<button class="${s} ${used?'used':''} ${fill?'refill':''}" data-a="ab" data-id="${i}" data-s="${s}" aria-label="${n}${used&&!fill?' (כבר השתמשו)':''}">${I(fill?'bolt':POW[h.cls][s])}<span>${n}</span></button>`}).join('')}</div>`}
  <div class="tools">${ko?`<button class="go" data-a="up" data-id="${i}" data-v="4">${I('hand')} הקם +4</button>${cleric?`<button class="go" data-a="up" data-id="${i}" data-v="6">כוהן +6</button>`:''}`
  :`<button data-a="hrow" data-id="${i}" aria-label="החלפת שורה" title="החלפת שורה" ${h.stuck?'disabled':''}>${I('move')}</button><button data-a="pad" data-t="h" data-id="${i}" data-m="shd" aria-label="מגן" title="מגן">${I('shield')}</button><button data-a="psn" data-id="${i}" class="${h.poison?'on':''}" aria-label="רעל" title="רעל">${I('drop')}</button><button data-a="stk" data-id="${i}" class="${h.stuck?'on':''}" aria-label="תקוע" title="תקוע">${I('web')}</button>${askBtn('h',i)}`}</div></div>`}
 function renderFight(){const f=g.fight,D=DUNGEONS[g.dungeon];
@@ -825,7 +884,8 @@ function powerSheet(u){const h=g.heroes[u.id],f=g.fight,p=POW[h.cls][u.s],[name,
  const dice=fn=>`<div class="nums dice">${[1,2,3,4,5,6].map(v=>`<button data-a="abdie" data-v="${v}">${v}<small>${fn(v)}</small></button>`).join('')}</div>`;
  const go=t=>`<div class="row2"><button class="go" data-a="abgo" style="font-size:22px;min-width:220px">${I(p)} ${t}</button></div>`;
  let body='';
- if(h[u.s+'Used']&&!u.second)body=`<p><b>כבר השתמשו.</b> ${u.s==='sp'?'חוזר בקרב הבא.':'חוזר במבוך הבא, או עם '+ELIXIR.n+' מהסוחר.'}</p>${u.s==='su'&&h.el?`<div class="row2"><button class="go" data-a="drink" ${f.phase===1?'':'disabled'} style="font-size:22px;min-width:220px">${I('bolt')} שותים ${ELIXIR.n}</button></div><p>${f.phase===1?'זה השיקוי של התור הזה. הכוח חוזר מיד!':'אפשר לשתות רק בתור הגיבורים.'}</p>`:''}<div class="row2"><button data-a="abundo">${I('undo')} טעות, להחזיר</button></div>`;
+ if(u.s==='su'&&h.suWait)body='<p><b>הכוח חזר!</b> שתיתם שיקוי בתור הזה, אז אפשר להשתמש בו מהתור הבא.</p>';
+ else if(h[u.s+'Used']&&!u.second)body=`<p><b>כבר השתמשו.</b> ${u.s==='sp'?'חוזר בקרב הבא.':'חוזר במבוך הבא, או עם '+ELIXIR.n+' מהסוחר.'}</p>${u.s==='su'&&h.el?`<div class="row2"><button class="go" data-a="drink" ${noUse(h,'el')?'disabled':''} style="font-size:22px;min-width:220px">${I('bolt')} שותים ${ELIXIR.n}</button></div><p>${noUse(h,'el')||'זה במקום לתקוף בתור הזה. הכוח חוזר לתור הבא.'}</p>`:''}<div class="row2"><button data-a="abundo">${I('undo')} טעות, להחזיר</button></div>`;
  else if(f.phase!==1)body='<p><b>אפשר להשתמש רק בתור הגיבורים.</b></p>';
  else if(far)body='<p><b>האביר צריך לעבור קודם לחזית.</b></p>';
  else if(one&&!u.tg.length)body=`<h3>${u.second?'יריה שנייה: ':p==='twice'?'יריה ראשונה: ':''}במי פוגעים?</h3><div class="targets foe">${foes.map(foeBtn).join('')}</div>`;
@@ -868,22 +928,41 @@ function renderOverlay(){const u=g.ui,f=g.fight;
  if(!u)return '';
  if(u.k==='pad'){const isH=u.t==='h',x=isH?g.heroes[u.id]:g.fight.enemies.find(e=>e.id===u.id);if(!x)return '';
   const name=isH?CLASSES[x.cls].n:EN[x.type].n,m=u.m||'dmg',dz=!isH&&x.dizzy&&!u.nodz;
-  if(!isH&&m==='dmg'&&u.by!=null){const h=g.heroes[u.by],w=WPN[h.wp||0],n=v=>'&lrm;−'+(total(h,x,v,1)+(u.cheer?1:0)),adds=[h.wp?`${ARMS[h.cls]} ${TIER[h.wp]} &lrm;+${w[1]}`:'',...addsText(h,x)].filter(Boolean).join(' · ');
+  if(!isH&&m==='dmg'&&u.by!=null){const h=g.heroes[u.by],w=WPN[h.wp||0],n=v=>'&lrm;−'+(total(h,x,v,1)+(u.cheer?1:0)),adds=[h.wp?`${ARMS[h.cls]} ${TIER[h.wp]} &lrm;+${w[1]}`:'',...addsText(h,x)].filter(Boolean).join(' · '),no=cantHit(h,x),sc=bagOf(h).map((it,k)=>[it,k]).filter(([it])=>isAtk(it[0])),late=noUse(h,'bolt');
    return `<div class="ov" data-a="close"><div class="sheet" data-stop="1"><div class="now">${heroSvg(h.cls,h.c)}${I(SKILLS[h.cls].w)}<div style="width:80px;height:80px" class="big">${creature(x.type)}</div></div><h2>${CLASSES[h.cls].n} תוקף: ${name} · ${x.hp}/${x.max}</h2>
-   ${adds?`<p>הטאבלט מחשב לבד: ${adds}</p>`:''}<div class="row2"><button class="go" data-a="swing" data-v="steady" style="font-size:20px">מכה בטוחה ${n(w[2])}</button></div>
-   <h3>${I('dice')} או פרועה: מה יצא בקובייה?</h3><div class="nums dice">${[1,2,3,4,5,6].map(v=>`<button data-a="swing" data-v="${v}">${v}<small>${n(v)}</small></button>`).join('')}</div>
-   <div class="row2">${g.heroes.some(y=>y.hp<=0)?`<button data-a="cheer" class="${u.cheer?'go':''}" aria-pressed="${!!u.cheer}">חבר מעודד &lrm;+1</button>`:''}<button data-a="by">גיבור אחר</button><button data-a="close">סגירה</button></div></div></div>`}
-  const who=!isH&&m==='dmg'?`<h3>מי תוקף?</h3><div class="targets atkers">${g.heroes.map((h,i)=>{const no=h.hp<=0?'רואה כוכבים':melee(h)&&h.row!=='front'?'צריך לעבור לחזית':blocked(h,x);return `<button style="--c:${h.c}" data-a="by" data-i="${i}" ${no?'disabled':''}>${heroSvg(h.cls,h.c)}${CLASSES[h.cls].n}${no?`<small>${no}</small>`:''}</button>`}).join('')}</div><h3>או נזק אחר, למשל ממגילה</h3>`:'';
+   ${no?`<p>${no}, אבל מגילה מגיעה לכולם!</p>`:`${adds?`<p>הטאבלט מחשב לבד: ${adds}</p>`:''}<div class="row2"><button class="go" data-a="swing" data-v="steady" style="font-size:20px">מכה בטוחה ${n(w[2])}</button></div>
+   <h3>${I('dice')} או פרועה: מה יצא בקובייה?</h3><div class="nums dice">${[1,2,3,4,5,6].map(v=>`<button data-a="swing" data-v="${v}">${v}<small>${n(v)}</small></button>`).join('')}</div>`}
+   ${sc.length?`<h3>${no?'':'או '}מגילה מהתיק${late?`: ${late}`:''}</h3><div class="row2 scrolls">${sc.map(([it,k])=>`<button data-a="scroll" data-n="${k}" ${late?'disabled':''}>${I(goods(it[0])[1])}<span>${itName(it)} &lrm;−${scrollHit(x,it)}<small>${it[0]==='fire'?'לכל האויבים':'לאויב הזה'}</small></span></button>`).join('')}</div>`:''}
+   <div class="row2">${!no&&g.heroes.some(y=>y.hp<=0)?`<button data-a="cheer" class="${u.cheer?'go':''}" aria-pressed="${!!u.cheer}">חבר מעודד &lrm;+1</button>`:''}<button data-a="by">גיבור אחר</button><button data-a="close">סגירה</button></div></div></div>`}
+  const who=!isH&&m==='dmg'?`<h3>מי תוקף?</h3><div class="targets atkers">${g.heroes.map((h,i)=>{const out=h.hp<=0?'רואה כוכבים':didText(h),far=out?'':cantHit(h,x),sc=far&&!noUse(h,'bolt')&&bagOf(h).some(it=>isAtk(it[0])),no=out||(sc?'רק עם מגילה':far);return `<button style="--c:${h.c}" data-a="by" data-i="${i}" ${no&&!sc?'disabled':''}>${heroSvg(h.cls,h.c)}${CLASSES[h.cls].n}${no?`<small>${no}</small>`:''}</button>`}).join('')}</div><h3>או נזק אחר</h3>`:'';
   return `<div class="ov" data-a="close"><div class="sheet" data-stop="1"><div class="big" style="width:100px;height:100px">${isH?heroSvg(x.cls,x.c):creature(x.type)}</div><h2>${name} · ${x.hp}/${x.max}</h2>
   <div class="tabs">${[['dmg','sword','פגיעה'],['heal','heart','ריפוי'],['shd','shield','מגן']].map(t=>`<button class="${m===t[0]?'on':''}" data-a="mode" data-m="${t[0]}">${I(t[1])}${t[2]}</button>`).join('')}</div>${who}
   <div class="nums">${Array.from({length:12},(_,k)=>`<button data-a="num" data-v="${k+1}">${m==='dmg'?'−':'+'}${k+1+(m==='dmg'&&dz?3:0)}</button>`).join('')}</div>
-  <div class="row2">${m==='shd'&&isH?`<button data-a="arm" class="${u.arm?'go':''}">${u.arm?'שריון: כל הקרב':'מיוחד: הסיבוב הזה'}</button>`:''}${m==='shd'?`<button data-a="shd0">איפוס מגן</button>`:''}${!isH&&m==='dmg'&&x.dizzy?`<button data-a="nodz" class="${dz?'go':''}" aria-pressed="${!!dz}">${I('dizzy')} מסוחרר &lrm;+3</button>`:''}${!isH&&m==='dmg'&&x.shield>0&&g.heroes.some(h=>h.cls==='wizard')?`<button data-a="pierce" class="${u.pierce?'go':''}" aria-pressed="${!!u.pierce}">${I('magic')} קסם: עובר מגן</button>`:''}${isH?`<button data-a="hero" data-id="${u.id}">${I('bag')} ציוד ומטבעות</button>`:''}<button data-a="close">סגירה</button></div></div></div>`}
+  <div class="row2">${m==='shd'&&isH?`<button data-a="arm" class="${u.arm?'go':''}">${u.arm?'שריון: כל הקרב':'מיוחד: הסיבוב הזה'}</button>`:''}${m==='shd'?`<button data-a="shd0">איפוס מגן</button>`:''}${!isH&&m==='dmg'&&x.dizzy?`<button data-a="nodz" class="${dz?'go':''}" aria-pressed="${!!dz}">${I('dizzy')} מסוחרר &lrm;+3</button>`:''}${!isH&&m==='dmg'&&x.shield>0&&g.heroes.some(h=>h.cls==='wizard')?`<button data-a="pierce" class="${u.pierce?'go':''}" aria-pressed="${!!u.pierce}">${I('magic')} קסם: עובר מגן</button>`:''}${isH?`<button data-a="bag" data-id="${u.id}">${I('bag')} התיק והציוד</button>`:''}<button data-a="close">סגירה</button></div></div></div>`}
+ if(u.k==='drop'){const h=g.heroes[u.id];
+  return `<div class="ov"><div class="sheet"><div style="display:flex;justify-content:center;margin-bottom:8px"><img class="hi" src="img/${h.cls}.jpg" alt="" style="--c:${h.c};width:84px;height:96px"></div><h2>התיק נפל!</h2><p>על מה ה${CLASSES[h.cls].n} מוותר?</p>
+  <div class="row2 scrolls">${bagOf(h).map((it,k)=>`<button data-a="dropit" data-n="${k}">${I(goods(it[0])[1])}<span>${itName(it)}<small>${itText(it)}</small></span></button>`).join('')}</div></div></div>`}
+ if(u.k==='bag'){const h=g.heroes[u.id];if(!h)return '';const it=u.n!=null&&bagOf(h)[u.n],
+   man=(x,i,no,a)=>`<button style="--c:${x.c}" data-a="${a}" data-i="${i}" ${no?'disabled':''}>${heroSvg(x.cls,x.c)}${CLASSES[x.cls].n} · ${x.hp}/${x.max}${no?`<small>${no}</small>`:''}</button>`;
+  let body;
+  if(it){const all=it[0]==='waking'&&it[1]>1;
+   body=`<h3>${u.m==='give'?`למי נותנים את ${itName(it)}?`:`${itName(it)}: ${itText(it)}`}</h3>`+(all&&u.m!=='give'?`<div class="row2"><button class="go" data-a="use" data-i="-1" style="font-size:22px;min-width:220px">${I('star')} להקים את כולם!</button></div>`
+   :`<div class="targets">${g.heroes.map((x,i)=>u.m==='give'?(x===h?'':man(x,i,bagOf(x).length>=BAG?'התיק מלא':'','give')):man(x,i,it[0]==='waking'?(x.hp>0?'עומד':''):noDrink(h,x,it),'use')).join('')}</div>`)+`<div class="row2"><button data-a="bag" data-id="${u.id}">חזרה</button></div>`}
+  else{const li=(ic,n,x,no,btn,tip)=>`<li>${I(ic)}<div><b>${n}</b><small>${x}</small>${no?`<small class="${tip?'tipx':'no'}">${no}</small>`:''}</div>${btn}</li>`,
+    rows=bagOf(h).map((q,n)=>{const at=isAtk(q[0]),no=at?'':noUse(h,q[0]);return li(goods(q[0])[1],itName(q),itText(q),at?'כדי להשתמש: לוחצים על הלב של אויב ובוחרים את הגיבור':no,(at?'':`<button class="go" data-a="pickit" data-n="${n}" ${no?'disabled':''}>להשתמש</button>`)+(g.heroes.length>1?`<button data-a="pickit" data-m="give" data-n="${n}">לתת לחבר</button>`:''),at)});
+   if(h.el){const no=noUse(h,'el');rows.push(li('bolt',ELIXIR.n,ELIXIR.d+', לתור הבא',no,`<button class="go" data-a="drink" ${no?'disabled':''}>לשתות</button>`))}
+   body=`${rows.length?`<ul class="items">${rows.join('')}</ul>`:'<p>אין מגילות או שיקויים. קונים אותם אצל הסוחר.</p>'}
+   ${inFight()?'<p style="font-size:16px">מגילה או שיקוי הם במקום לתקוף: בכל תור או זה או זה.</p>':''}${gearTags({...h,el:0})?`<div class="now">${gearTags({...h,el:0})}</div>`:''}`}
+  return `<div class="ov" data-a="close"><div class="sheet" data-stop="1"><div style="display:flex;justify-content:center;margin-bottom:8px"><img class="hi" src="img/${h.cls}.jpg" alt="" style="--c:${h.c};width:70px;height:80px"></div><h2>התיק של ה${CLASSES[h.cls].n} · ${bagOf(h).length}/${BAG}</h2>${body}
+  <div class="row2"><button data-a="hero" data-id="${u.id}">תיקון ציוד ומטבעות</button><button class="go" data-a="close">סגירה</button></div></div></div>`}
  if(u.k==='hero'){const h=g.heroes[u.id];if(!h)return '';const S=SKILLS[h.cls];
   return `<div class="ov" data-a="close"><div class="sheet" data-stop="1"><div style="display:flex;justify-content:center;margin-bottom:8px"><img class="hi" src="img/${h.cls}.jpg" alt="" style="--c:${h.c};width:84px;height:96px"></div><h2>${CLASSES[h.cls].n}</h2>
   <div style="margin-top:8px"><button class="hit play" data-a="play" data-s="atk-${h.cls}" aria-label="השמעת התקפה">${I('sound')}${I(S.w)}תוקף עם ${WEAK[S.w]}, ${S.at}</button><span class="hit">${I('heart')}${h.max} חיים</span></div>
   <h3>הציוד נשמר מקרב לקרב</h3>${[['wp',ARMS[h.cls],k=>k],['ar','שריון',k=>2*k]].map(([k,n,v])=>`<div class="tabs" style="align-items:center"><b style="width:64px">${n}</b>${[0,1,2,3].map(t=>`<button class="${(h[k]||0)===t?'on':''}" data-a="gear" data-k="${k}" data-v="${t}" aria-pressed="${(h[k]||0)===t}">${t?`${TIER[t]} &lrm;+${v(t)}`:k==='wp'?'רגיל':'בלי'}</button>`).join('')}</div>`).join('')}
   <div class="tabs" style="align-items:center"><b style="width:64px">קמע</b>${['בלי',...TRINKET].map((n,t)=>`<button class="${(h.tr||0)===t?'on':''}" data-a="gear" data-k="tr" data-v="${t}" aria-pressed="${(h.tr||0)===t}" style="font-size:15px;padding:4px">${n}</button>`).join('')}</div>
   <div class="tabs" style="align-items:center"><b style="width:64px">שיקוי</b>${['בלי',ELIXIR.n].map((n,t)=>`<button class="${(h.el||0)===t?'on':''}" data-a="gear" data-k="el" data-v="${t}" aria-pressed="${(h.el||0)===t}">${n}</button>`).join('')}</div>
+  <div class="tabs" style="align-items:center"><b style="width:64px">בתיק</b>${bagOf(h).map((it,n)=>`<button class="on" data-a="bagdel" data-n="${n}" style="font-size:15px;padding:4px" aria-label="להוציא ${itName(it)}">${itName(it)} ✕</button>`).join('')||'<span style="flex:1;color:var(--dim)">ריק</span>'}</div>
+  ${bagOf(h).length<BAG?`<div class="tabs" style="align-items:center"><b style="width:64px">להוסיף</b>${GOODS.filter(x=>x[0]!=='trinket').map(x=>`<button data-a="bagadd" data-k="${x[0]}" style="font-size:15px;padding:4px">${x[3][g.dungeon]}</button>`).join('')}</div>`:''}
   <div class="now"><button data-a="coin" data-v="-1" aria-label="פחות מטבע" ${h.gold?'':'disabled'}>−</button><span style="font-size:24px">${purse(h)}</span><button data-a="coin" data-v="1" aria-label="עוד מטבע">+</button></div>
   <ul class="why skills">${S.s.map(([n,k,d],i)=>`<li><div><b>${n}</b> <small>${k} · ${WHEN[k]}</small><br>${d}</div>${i?`<button class="play" data-a="play" data-s="${i===1?'sp':'su'}-${h.cls}" aria-label="השמעת ${n}">${I('sound')}</button>`:''}</li>`).join('')}</ul>
   <div class="row2"><button class="go" data-a="close">הבנתי</button></div></div></div>`}
@@ -941,13 +1020,21 @@ document.addEventListener('click',ev=>{
   case 'cnt':return act(()=>g.setup.n=+d.n);
   case 'solo':return act(()=>g.setup.solo=+d.v);
   case 'cls':return act(()=>g.setup.cls[+d.i]=d.k);
-  case 'start':return act(()=>{g.solo=g.setup.solo?1:0;g.asked=[];g.known={};g.heroes=Array.from({length:g.setup.n},(_,i)=>{const c=g.setup.cls[i];return{cls:c,c:COLORS[i],max:CLASSES[c].hp,hp:CLASSES[c].hp,shield:0,poison:0,stuck:0,gold:0,wp:0,ar:0,tr:0,row:CLASSES[c].row}});g.wipes=0;g.snack=0;g.tired=0;g.lostTime=0;g.dungeon=0;g.map=makeMap(Date.now()>>>0);g.pos=-1;g.cur=null;g.screen='map'});
+  case 'start':return act(()=>{g.solo=g.setup.solo?1:0;g.asked=[];g.known={};g.heroes=Array.from({length:g.setup.n},(_,i)=>{const c=g.setup.cls[i];return{cls:c,c:COLORS[i],max:CLASSES[c].hp,hp:CLASSES[c].hp,shield:0,poison:0,stuck:0,gold:0,bag:[],did:0,wp:0,ar:0,tr:0,row:CLASSES[c].row}});g.wipes=0;g.snack=0;g.tired=0;g.lostTime=0;g.dungeon=0;g.map=makeMap(Date.now()>>>0);g.pos=-1;g.cur=null;g.screen='map'});
   case 'enter':return act(()=>enterNode(+d.i));
   case 'tomap':return act(()=>{if(g.room&&g.room.t==='treasure')earn('treasure');toMap()});
   case 'buyer':g.room.who=+d.i;save();return render();
   case 'buy':return act(()=>buy(d.k));
   case 'gear':return act(()=>setGear(g.heroes[g.ui.id],d.k,+d.v));
   case 'coin':return act(()=>{const h=g.heroes[g.ui.id];h.gold=Math.max(0,(h.gold||0)+ +d.v)});
+  case 'bag':g.ui={k:'bag',id:+d.id};save();return render();
+  case 'pickit':g.ui.n=+d.n;g.ui.m=d.m||'use';save();return render();
+  case 'use':return act(()=>useItem(d));
+  case 'give':return act(()=>{const u=g.ui,x=g.heroes[+d.i];(x.bag=x.bag||[]).push(...g.heroes[u.id].bag.splice(u.n,1));g.ui={k:'bag',id:u.id}});
+  case 'scroll':return act(()=>castScroll(+d.n));
+  case 'dropit':return act(()=>{const i=g.ui.id;g.heroes[i].bag.splice(+d.n,1);dropNext(i+1)});
+  case 'bagadd':return act(()=>{const h=g.heroes[g.ui.id];(h.bag=h.bag||[]).push([d.k,g.dungeon+1])});
+  case 'bagdel':return act(()=>g.heroes[g.ui.id].bag.splice(+d.n,1));
   case 'by':g.ui.by=d.i==null?null:+d.i;save();return render();
   case 'cheer':g.ui.cheer=!g.ui.cheer;save();return render();
   case 'swing':return act(()=>swing(d));
@@ -974,7 +1061,7 @@ document.addEventListener('click',ev=>{
   case 'abback':g.ui.tg=[];g.ui.m=null;save();return render();
   case 'lightm':g.ui.m=d.m;save();return render();
   case 'found':return act(()=>g.fight.found.shift());
-  case 'drink':return act(()=>{const h=g.heroes[g.ui.id];h.el=0;h.suUsed=0;g.ui.tg=[]});
+  case 'drink':return act(()=>drinkEl(g.heroes[g.ui.id]));
   case 'abdie':case 'abgo':case 'abheal':return act(()=>usePower(d));
   case 'abundo':return act(()=>{const u=g.ui;g.heroes[u.id][u.s+'Used']=0;u.tg=[]});
   case 'why':g.ui=g.ui&&g.ui.k==='why'?null:{k:'why'};save();return render();
