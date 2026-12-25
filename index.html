@@ -387,15 +387,20 @@ function blocked(h,e){const says=t=>[e.int,e.int2].some(n=>n&&(n.t||'').startsWi
  if(melee(h)&&says('טיפוס'))return'מטפסת גבוה';
  if(melee(h)&&e.row!=='front'&&alive().some(x=>x.row==='front'))return'עומד מאחור';
  return''}
-/* what the board adds to a hit by itself: weakness doubles the hit, then Sharp Eye and Dizzy are added */
+/* weakness doubles a hit; elites and bosses resist, so on them it adds only half, rounded down */
+const tough=e=>EN[e.type].kind==='elite'||EN[e.type].kind==='boss';
+const weakHit=(e,v)=>tough(e)?Math.floor(v*1.5):v*2,weakTag=e=>tough(e)?'\u2066×1½\u2069':'×2';
+/* what the board adds to a hit by itself: weakness first, then Sharp Eye and Dizzy are added */
 function bonuses(h,e){return{x2:EN[e.type].w===SKILLS[h.cls].w,eye:h.cls==='archer'&&(e.dizzy||e.hp<e.max)?1:0,diz:e.dizzy?3:0}}
-function total(h,e,base){const b=bonuses(h,e);return base*(b.x2?2:1)+b.eye+b.diz}
-function powHit(h,e,base){const v=total(h,e,base);e.dizzy=0;enemyDmg(e,v,h.cls==='wizard')}
+function total(h,e,base){const b=bonuses(h,e);return(b.x2?weakHit(e,base):base)+b.eye+b.diz}
+/* Double Shot: a second arrow at the same enemy does half its full damage, rounded down but at least 1 */
+const halved=(u,e)=>!!u.second&&u.first===e.id,arrow=(u,h,e,base)=>{const v=total(h,e,base);return halved(u,e)?Math.max(1,Math.floor(v/2)):v};
+function powHit(h,e,base,v=total(h,e,base)){e.dizzy=0;enemyDmg(e,v,h.cls==='wizard')}
 /* a tap that carries out the open power; d holds what was chosen */
 function usePower(d){const u=g.ui,h=g.heroes[u.id],p=POW[h.cls][u.s],f=g.fight,foe=id=>f.enemies.find(e=>e.id===id);
  const wild=+d.v+WPN[h.wp||0][1],base=d.v==='steady'?WPN[h.wp||0][2]:wild;let more=null;
  if(p==='bash'){const e=foe(u.tg[0]);powHit(h,e,base);if(e.hp>0)e.dizzy=1}
- else if(p==='twice'){powHit(h,foe(u.tg[0]),base);if(!u.second&&alive().length)more={k:'ab',id:u.id,s:u.s,tg:[],second:1}}
+ else if(p==='twice'){const e=foe(u.tg[0]);powHit(h,e,base,arrow(u,h,e,base));if(!u.second&&alive().length)more={k:'ab',id:u.id,s:u.s,tg:[],second:1,first:e.id}}
  else if(p==='rain')alive().forEach(e=>powHit(h,e,wild));
  else if(p==='ball')u.tg.map(foe).forEach(e=>powHit(h,e,WPN[h.wp||0][2]));
  else if(p==='snow')alive().forEach(e=>e.frozen=1);
@@ -540,7 +545,7 @@ function chip(n){if(!n)return `<span class="il">${I('eye')} ?</span>`;const ic={
 /* class skills, worded as in the rulebook: how they hit, then [name, when, what it does] */
 const SKILLS={
  knight:{w:'sword',at:'רק מהחזית',s:[['אמיץ','קבוע','מתחיל כל קרב עם 2 מגן נוסף.'],['מכת מגן','מיוחד','מכה באויב אחד, והוא נהיה מסוחרר: המכה הבאה עליו עושה 3 נזק נוסף.'],['אליי!','כוח־על','בסיבוב הזה כל האויבים תוקפים רק את האביר, והוא מקבל 6 מגן.']]},
- archer:{w:'arrow',at:'מכל שורה',s:[['עין חדה','קבוע','עושה 1 נזק נוסף לאויב מסוחרר או לאויב שכבר נפצע.'],['יריה כפולה','מיוחד','תוקף פעמיים, באותו אויב או בשניים שונים.'],['גשם חצים','כוח־על','זורקים קובייה אחת, וכל האויבים מקבלים את הנזק.']]},
+ archer:{w:'arrow',at:'מכל שורה',s:[['עין חדה','קבוע','עושה 1 נזק נוסף לאויב מסוחרר או לאויב שכבר נפצע.'],['יריה כפולה','מיוחד','תוקף פעמיים. אם שני החצים פוגעים באותו אויב, השני עושה חצי נזק.'],['גשם חצים','כוח־על','זורקים קובייה אחת, וכל האויבים מקבלים את הנזק.']]},
  wizard:{w:'magic',at:'מכל שורה',s:[['ניצוץ','קבוע','הקסם עובר דרך המגן של האויבים.'],['כדור אש','מיוחד','מכה בטוחה בעד 3 אויבים שעומדים באותה שורה.'],['הקפאה','כוח־על','כל האויבים מדלגים על הפעולה הבאה שלהם.']]},
  healer:{w:'holy',at:'רק מהחזית',s:[['ידיים עוזרות','קבוע','מקים חברים מכל שורה, ונותן להם 6 חיים במקום 4.'],['אור מרפא','מיוחד','גיבור אחד מקבל 5 חיים, או כל הגיבורים בשורה אחת מקבלים 3.'],['ברכה גדולה','כוח־על','כל גיבור מקבל 6 חיים, וכל מי שרואה כוכבים קם.']]}};
 const WHEN={'קבוע':'עובד תמיד','מיוחד':'פעם אחת בכל קרב','כוח־על':'פעם אחת בכל מבוך'};
@@ -558,7 +563,7 @@ const askBtn=(t,id)=>`<button class="ask ${tipOpen(t,id)?'on':''}" data-a="tip" 
 const tipList=(t,id)=>tipOpen(t,id)?`<ul class="tip">${(t==='h'?['sp','su'].map((s,k)=>{const c=g.heroes[id].cls,[n,w,d]=SKILLS[c].s[k+1];return[POW[c][s],`${n} (${w}, ${WHEN[w]})`,d]}):[]).concat(TIPS[t]).map(([ic,n,d])=>`<li>${I(ic)}<span><b>${n}:</b> ${d}</span></li>`).join('')}</ul>`:'';
 function enemyCard(e){const E=EN[e.type],f=g.fight;
  return `<div class="card ${e.hp<=0?'dead':''}">${creature(e.type)}
- <div class="nm"><span>${E.n}</span><span class="tags"><span class="wk" title="חולשה">${I(E.w)}×2</span>${e.dizzy?`<span class="diz" title="מסוחרר: המכה הבאה +3">${I('dizzy')}&lrm;+3</span>`:''}${e.frozen?`<span class="frz" title="קפוא: מדלג על הפעולה הבאה">${I('snow')}</span>`:''}${e.angry?`<span class="ang">${I('fire')}</span>`:''}${e.shield?`<span class="shd">${I('shield')}${e.shield}</span>`:''}</span></div>
+ <div class="nm"><span>${E.n}</span><span class="tags"><span class="wk" title="חולשה">${I(E.w)}${weakTag(e)}</span>${e.dizzy?`<span class="diz" title="מסוחרר: המכה הבאה +3">${I('dizzy')}&lrm;+3</span>`:''}${e.frozen?`<span class="frz" title="קפוא: מדלג על הפעולה הבאה">${I('snow')}</span>`:''}${e.angry?`<span class="ang">${I('fire')}</span>`:''}${e.shield?`<span class="shd">${I('shield')}${e.shield}</span>`:''}</span></div>
  <button class="hp" data-a="pad" data-t="e" data-id="${e.id}">${I('heart')}${e.hp}<small>/ ${e.max}</small></button>
  <div class="bar"><i style="width:${100*e.hp/e.max}%"></i></div>
  ${e.hp>0?`<button class="intent ${e.int?e.int.k:''} ${e.frozen?'frozen':''} ${f.phase===0&&!e.int?'blink':''}" data-a="${e.int?'info':'ipad'}" data-s="int" data-id="${e.id}">${chip(e.int)}${e.int?I('q','qm'):''}</button>
@@ -587,7 +592,7 @@ function renderFight(){const f=g.fight,D=DUNGEONS[g.dungeon];
 function powerSheet(u){const h=g.heroes[u.id],f=g.fight,p=POW[h.cls][u.s],[name,kind,desc]=SKILLS[h.cls].s[u.s==='sp'?1:2],who=CLASSES[h.cls].n,wp=WPN[h.wp||0];
  const foes=alive(),one=p==='bash'||p==='twice',far=p==='bash'&&h.row!=='front';
  const weapon=`<h3>הנשק של ה${who}</h3><div class="tabs">${WPN.map((w,k)=>`<button class="${(h.wp||0)===k?'on':''}" data-a="abw" data-v="${k}" aria-pressed="${(h.wp||0)===k}">${w[0]}${w[1]?' &lrm;+'+w[1]:''}</button>`).join('')}</div>`;
- const adds=e=>{const b=bonuses(h,e);return[b.x2?'חולשה ×2':'',b.eye?'עין חדה &lrm;+1':'',b.diz?'מסוחרר &lrm;+3':'',e.shield&&h.cls!=='wizard'?`מגן ${e.shield}`:''].filter(Boolean).join(' · ')};
+ const adds=e=>{const b=bonuses(h,e);return[b.x2?'חולשה '+weakTag(e):'',b.eye?'עין חדה &lrm;+1':'',b.diz?'מסוחרר &lrm;+3':'',e.shield&&h.cls!=='wizard'?`מגן ${e.shield}`:'',halved(u,e)?'חץ שני: חצי נזק':''].filter(Boolean).join(' · ')};
  const foeBtn=e=>{const no=blocked(h,e),off=p==='ball'&&u.tg.length&&!u.tg.includes(e.id)&&(u.tg.length>2||f.enemies.find(x=>x.id===u.tg[0]).row!==e.row);
   return `<button data-a="abt" data-id="${e.id}" class="${u.tg.includes(e.id)?'pick':''}" ${no||off?'disabled':''}>${creature(e.type)}${EN[e.type].n} · ${e.hp}<small>${no||(p==='ball'?(e.row==='front'?'קדימה':'אחורה')+(adds(e)?' · ':''):'')+adds(e)}</small></button>`};
  const dice=fn=>`<div class="nums dice">${[1,2,3,4,5,6].map(v=>`<button data-a="abdie" data-v="${v}">${v}<small>${fn(v+wp[1])}</small></button>`).join('')}</div>`;
@@ -597,7 +602,7 @@ function powerSheet(u){const h=g.heroes[u.id],f=g.fight,p=POW[h.cls][u.s],[name,
  else if(f.phase!==1)body='<p><b>אפשר להשתמש רק בתור הגיבורים.</b></p>';
  else if(far)body='<p><b>האביר צריך לעבור קודם לחזית.</b></p>';
  else if(one&&!u.tg.length)body=`<h3>${u.second?'יריה שנייה: ':p==='twice'?'יריה ראשונה: ':''}במי פוגעים?</h3><div class="targets foe">${foes.map(foeBtn).join('')}</div>`;
- else if(one){const e=f.enemies.find(x=>x.id===u.tg[0]),n=v=>'&lrm;−'+total(h,e,v);
+ else if(one){const e=f.enemies.find(x=>x.id===u.tg[0]),n=v=>'&lrm;−'+arrow(u,h,e,v);
   body=`<div class="big" style="width:100px;height:100px">${creature(e.type)}</div><p>${EN[e.type].n} · ${e.hp} חיים${adds(e)?`<br>הטאבלט מחשב לבד: ${adds(e)}`:''}</p>${weapon}
   <h3>איזו מכה?</h3><div class="row2"><button class="go" data-a="abdie" data-v="steady">מכה בטוחה ${n(wp[2])}</button></div><h3>${I('dice')} או פרועה: מה יצא בקובייה?</h3>${dice(n)}`}
  else if(p==='rain')body=`${weapon}<h3>${I('dice')} מה יצא בקובייה?</h3>${dice(v=>'&lrm;−'+v)}<p style="font-size:15px">הטאבלט מוסיף לבד חולשה, עין חדה ומסוחרר לכל אויב.</p>`;
@@ -627,8 +632,8 @@ function renderOverlay(){const u=g.ui,f=g.fight;
   const name=isH?CLASSES[x.cls].n:EN[x.type].n,m=u.m||'dmg',dz=!isH&&x.dizzy&&!u.nodz;
   return `<div class="ov" data-a="close"><div class="sheet" data-stop="1"><div class="big" style="width:100px;height:100px">${isH?heroSvg(x.cls,x.c):creature(x.type)}</div><h2>${name} · ${x.hp}/${x.max}</h2>
   <div class="tabs">${[['dmg','sword','פגיעה'],['heal','heart','ריפוי'],['shd','shield','מגן']].map(t=>`<button class="${m===t[0]?'on':''}" data-a="mode" data-m="${t[0]}">${I(t[1])}${t[2]}</button>`).join('')}</div>
-  <div class="nums">${Array.from({length:12},(_,k)=>`<button data-a="num" data-v="${k+1}">${m==='dmg'?'−':'+'}${(m==='dmg'&&u.x2?(k+1)*2:k+1)+(m==='dmg'&&dz?3:0)}</button>`).join('')}</div>
-  <div class="row2">${m==='shd'&&isH?`<button data-a="arm" class="${u.arm?'go':''}">${u.arm?'שריון: כל הקרב':'מיוחד: הסיבוב הזה'}</button>`:''}${m==='shd'?`<button data-a="shd0">איפוס מגן</button>`:''}${!isH&&m==='dmg'?`<button data-a="x2" class="${u.x2?'go':''}">חולשה ×2</button>`:''}${!isH&&m==='dmg'&&x.dizzy?`<button data-a="nodz" class="${dz?'go':''}" aria-pressed="${!!dz}">${I('dizzy')} מסוחרר &lrm;+3</button>`:''}${!isH&&m==='dmg'&&x.shield>0&&g.heroes.some(h=>h.cls==='wizard')?`<button data-a="pierce" class="${u.pierce?'go':''}" aria-pressed="${!!u.pierce}">${I('magic')} קסם: עובר מגן</button>`:''}<button data-a="close">סגירה</button></div></div></div>`}
+  <div class="nums">${Array.from({length:12},(_,k)=>`<button data-a="num" data-v="${k+1}">${m==='dmg'?'−':'+'}${(m==='dmg'&&u.x2?weakHit(x,k+1):k+1)+(m==='dmg'&&dz?3:0)}</button>`).join('')}</div>
+  <div class="row2">${m==='shd'&&isH?`<button data-a="arm" class="${u.arm?'go':''}">${u.arm?'שריון: כל הקרב':'מיוחד: הסיבוב הזה'}</button>`:''}${m==='shd'?`<button data-a="shd0">איפוס מגן</button>`:''}${!isH&&m==='dmg'?`<button data-a="x2" class="${u.x2?'go':''}">חולשה ${weakTag(x)}</button>`:''}${!isH&&m==='dmg'&&x.dizzy?`<button data-a="nodz" class="${dz?'go':''}" aria-pressed="${!!dz}">${I('dizzy')} מסוחרר &lrm;+3</button>`:''}${!isH&&m==='dmg'&&x.shield>0&&g.heroes.some(h=>h.cls==='wizard')?`<button data-a="pierce" class="${u.pierce?'go':''}" aria-pressed="${!!u.pierce}">${I('magic')} קסם: עובר מגן</button>`:''}<button data-a="close">סגירה</button></div></div></div>`}
  if(u.k==='hero'){const h=g.heroes[u.id];if(!h)return '';const S=SKILLS[h.cls];
   return `<div class="ov" data-a="close"><div class="sheet" data-stop="1"><div style="display:flex;justify-content:center;margin-bottom:8px"><img class="hi" src="img/${h.cls}.jpg" alt="" style="--c:${h.c};width:120px;height:150px"></div><h2>${CLASSES[h.cls].n}</h2>
   <div style="margin-top:8px"><button class="hit play" data-a="play" data-s="atk-${h.cls}" aria-label="השמעת התקפה">${I('sound')}${I(S.w)}תוקף עם ${WEAK[S.w]}, ${S.at}</button><span class="hit">${I('heart')}${h.max} חיים</span></div>
@@ -687,7 +692,7 @@ document.addEventListener('click',ev=>{
   case 'pad':return act(()=>g.ui={k:'pad',t:d.t,id:d.t==='h'?+d.id:d.id,m:d.m||'dmg'});
   case 'mode':return act(()=>g.ui.m=d.m);
   case 'num':return act(()=>{const u=g.ui,v=+d.v,x=u.t==='h'?g.heroes[u.id]:g.fight.enemies.find(e=>e.id===u.id);
-   if(u.m==='heal')x.hp=Math.min(x.max,x.hp+v);else if(u.m==='shd'){if(u.t==='h'&&!u.arm)x.tsh=(x.tsh||0)+v;else x.shield+=v}else if(u.t==='h')heroDmg(x,v);else{const dz=x.dizzy&&!u.nodz;enemyDmg(x,(u.x2?v*2:v)+(dz?3:0),u.pierce);if(dz)x.dizzy=0}
+   if(u.m==='heal')x.hp=Math.min(x.max,x.hp+v);else if(u.m==='shd'){if(u.t==='h'&&!u.arm)x.tsh=(x.tsh||0)+v;else x.shield+=v}else if(u.t==='h')heroDmg(x,v);else{const dz=x.dizzy&&!u.nodz;enemyDmg(x,(u.x2?weakHit(x,v):v)+(dz?3:0),u.pierce);if(dz)x.dizzy=0}
    g.ui=null;checkEnd()});
   case 'play':return; // the sound itself is played by react()
   case 'snd':g.ui={k:'snd'};save();return render();
