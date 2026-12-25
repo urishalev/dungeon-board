@@ -204,13 +204,37 @@ svg.i{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2;stroke
 .row2 button{min-width:140px}
 .bigic{width:120px;height:120px;color:var(--gold);margin:6px auto}
 .bigic svg.i{width:120px;height:120px;stroke-width:1.4}
+.bigic svg.i.lg{width:80px;height:80px}
 .room{flex:1;display:flex;align-items:center;justify-content:center}
+.gold{display:inline-flex;align-items:center;gap:3px;color:var(--gold);font-weight:800}
+.gold svg.i,.gear svg.i{width:18px;height:18px}
+.gear{display:inline-flex;align-items:center;gap:2px;border-radius:10px;padding:2px 6px;font-weight:800;font-size:14px;background:#4b3410;color:#ffe7b0}
+.chip{flex-wrap:wrap}
+/* merchant */
+.room.shop{min-height:0;padding-bottom:10px}
+.shop .sheet{width:min(1040px,100%);padding:14px 18px}
+.buyers{display:flex;gap:10px;margin:12px 0}
+.buyers button{flex:1;justify-content:flex-start;padding:6px 10px;border:3px solid var(--line);border-inline-start:10px solid var(--c);text-align:start;flex-wrap:wrap}
+.buyers button.on{border-color:var(--gold);background:#4b3410}
+.buyers .spr{width:52px;height:60px;flex:none}
+.buyers .gold{font-size:22px}
+.goods{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.goods button{flex-direction:column;gap:3px;padding:8px;justify-content:flex-start;line-height:1.2}
+.goods button>svg.i{width:34px;height:34px;color:var(--gold)}
+.goods b{font-size:17px}.goods small{font-size:14px;color:var(--dim);flex:1}
+.goods .gold{font-size:20px}
+.took{font-size:17px;margin:10px 0 0!important}
+.atkers{grid-template-columns:repeat(auto-fit,minmax(100px,1fr));margin:8px 0}
+.atkers button{min-height:0;padding:8px;font-size:16px}
+.atkers img.hi{width:56px;height:66px}
 .note{color:var(--dim);font-size:13px;text-align:center;padding:4px 0 8px}
 @media (max-width:760px){
  body{overflow:auto}
  #app{height:auto;min-height:100%}
  .field{flex-direction:column}
  .map{min-height:340px}
+ .goods{grid-template-columns:1fr 1fr}
+ .buyers{flex-wrap:wrap}.buyers button{min-width:45%}
 }
 </style>
 </head>
@@ -248,10 +272,10 @@ const PRICES=[{k:'tired',n:'עייפים',d:'כל גיבור מתחיל את 2 �
 const EVENTS=[
  {n:'מעיין קסום',d:'כל גיבור מקבל 5 חיים',ic:'heart',heal:5},
  {n:'מלכודת!',d:'כל גיבור מאבד 2 חיים',ic:'skull',dmg:2},
- {n:'סוחר ידידותי',d:'מותר להחליף פריט אחד בקלף שלל חדש',ic:'chest'},
- {n:'חידה',d:'פתרו את החידה של ההורה וקבלו קלף שלל',ic:'q'},
+ {n:'סוחר ידידותי',d:'יש לו סחורה טובה!',ic:'bag',shop:1},
+ {n:'חידה',d:'מי פותר את החידה?',ic:'q',riddle:1},
  {n:'קרב פתע!',d:'אויבים קופצים מהצללים',ic:'sword',fight:1}];
-/* No-parent mode asks these instead of the parent's riddle: [question, right answer, two wrong answers] */
+/* The riddle event asks one of these: [question, right answer, two wrong answers] */
 const RIDDLES=[
  ['יש לו שיניים, אבל הוא לא נושך. מה זה?','מסרק','כלב','כריש'],
  ['ככל שלוקחים ממנו יותר, הוא נעשה גדול יותר. מה זה?','בור','עוגה','בלון'],
@@ -269,7 +293,24 @@ const RIDDLES=[
  ['בתיק היו 7 מטבעות, וגובלין לקח 3. כמה נשארו?','4','3','5'],
  ['סופרים בקפיצות: 2, 4, 6. מה המספר הבא?','8','7','10'],
  ['כמה רגליים יש לעכביש?','8','6','10']];
+/* Gold for each hero, by what was won. A merchant's prices are the same in every dungeon; the goods get better */
+const GOLD={fight:3,event:3,elite:5,boss:6,treasure:4,riddle:3};
+const TIER=['','ארד','כסף','זהב'];
+const ARMS={knight:'חרב',archer:'קשת',wizard:'שרביט',healer:'אלה'};
+/* what the loot cards say, for tiers 1 to 3 (Bronze, Silver, Gold): [key, icon, price, names, texts] */
+const GOODS=[
+ ['potion','heart',2,['שיקוי חיים','שיקוי חיים','שיקוי חיים'],['ריפוי 4 חיים','ריפוי 7 חיים','חיים מלאים!']],
+ ['anti','drop',2,['נוגדן','נוגדן','נוגדן'],['מסיר רעל, ריפוי 2','מסיר רעל ותקוע, ריפוי 4','מסיר הכל, ריפוי 6 ועוד 3 מגן']],
+ ['bolt','rain',3,['מגילת ברק','מגילת ברק','מגילת ברק'],['4 נזק לאויב אחד','7 נזק לאויב אחד','10 נזק לאויב אחד']],
+ ['fire','fire',4,['מגילת אש','מגילת אש','מגילת אש'],['2 נזק לכל אויב','4 נזק לכל אויב','6 נזק לכל אויב']],
+ ['waking','star',3,['מגילת התעוררות','מגילת התעוררות','מגילת התעוררות'],['מקימה חבר אחד עם 6 חיים','מקימה את כל החברים עם 6 חיים','מקימה את כל החברים לחיים מלאים']],
+ ['trinket','magic',5,['מטבע מזל','נוצת ינשוף','נוצת עוף החול'],['זריקה חוזרת אחת בכל קרב','פעם בכל קרב: אויב אחד שולף מהלך אחר במקום מה שתכנן','בפעם הראשונה בכל מבוך שרואים כוכבים: קמים מיד עם 5 חיים']]];
+const TRINKET=GOODS.find(x=>x[0]==='trinket')[3];
+const GEAR=6; // price of a weapon or an armor
 const IP={
+ coin:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5.5"/><path d="M12 9.500v5"/>',
+ owl:'<path d="M20 4C10 4 5 9 5 16v4M5 16c8 1 14-3 15-12M5 16l8-7"/>',
+ bag:'<path d="M9 7L7 3h10l-2 4M9 7h6c3.500 2.500 5.500 6 5.500 9.500 0 3-2 4.500-4.500 4.500H8c-2.500 0-4.500-1.500-4.500-4.500C3.500 13 5.500 9.500 9 7z"/><circle cx="12" cy="14.500" r="2.800"/>',
  sword:'<path d="M14.5 17.5L3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4M19 21l2-2"/>',
  shield:'<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',
  heart:'<path d="M19 14c1.5-1.5 3-3.2 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.8 0-3 .5-4.5 2-1.5-1.5-2.7-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4 3 5.5l7 7z"/>',
@@ -307,7 +348,7 @@ const IP={
  small:'<path d="M3 8h5V3M21 8h-5V3M3 16h5v5M21 16h-5v5"/>',
  eye:'<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'};
 const I=(k,cls='')=>`<svg class="i ${cls}" viewBox="0 0 24 24">${IP[k]}</svg>`;
-const ROOMIC={fight:'sword',elite:'skull',treasure:'chest',camp:'fire',q:'q',event:'q',boss:'crown'};
+const ROOMIC={fight:'sword',elite:'skull',treasure:'chest',camp:'fire',q:'q',event:'q',shop:'bag',boss:'crown'};
 
 function heroSvg(cls,c){return `<img class="spr hi" src="img/${cls}.jpg" alt="${CLASSES[cls].n}" style="--c:${c}" draggable="false">`}
 /* Monster pictures: img/monsters/<key of EN>.webp. Sources and licenses are in img/monsters/CREDITS.md */
@@ -338,8 +379,11 @@ function makeMap(seed){
   a.forEach((nd,i)=>{const j=Math.round(i*(n2-1)/Math.max(1,n1-1));nd.e.push(j);const k=j+(r()<.5?-1:1);if(r()<.5&&k>=0&&k<n2&&!nd.e.includes(k))nd.e.push(k)});
   b.forEach((_,j)=>{if(!a.some(nd=>nd.e.includes(j))){const i=Math.round(j*(n1-1)/Math.max(1,n2-1));a[i].e.push(j)}})}
  steps[6].forEach(nd=>nd.e=[0]);steps.push([{t:'boss',e:[],y:0}]);
- return{steps,visited:[]};
+ return addShops({steps,visited:[]});
 }
+/* Two merchant points in every dungeon: halfway, and between the campfire and the boss. Every path can reach both.
+   from: only steps the heroes have not reached yet, for a game saved before there were merchants */
+function addShops(m,from=0){[3,6].filter(s=>s>=from).forEach(s=>{m.steps[s][1].t='shop';m.steps[s-1].forEach(nd=>{if(!nd.e.includes(1))nd.e.push(1)})});return m}
 function reachable(){const m=g.map;if(g.pos<0)return m.steps[0].map((_,i)=>i);const s=g.pos,i=g.cur;return s+1<m.steps.length?m.steps[s][i].e:[]}
 function mapSvg(){
  const m=g.map,W=1000,H=520,xs=s=>930-s*(860/7),ys=(s,i)=>{const n=m.steps[s].length;return H/2+(i-(n-1)/2)*150+m.steps[s][i].y};
@@ -348,7 +392,7 @@ function mapSvg(){
  m.steps.forEach((row,s)=>row.forEach((nd,i)=>nd.e.forEach(j=>{const on=vis.has(s+','+i)&&vis.has((s+1)+','+j);lines+=`<line x1="${xs(s)}" y1="${ys(s,i)}" x2="${xs(s+1)}" y2="${ys(s+1,j)}" stroke="${on?'#f2b33d':'#ffffff'}" stroke-opacity="${on?1:.25}" stroke-width="${on?8:5}" stroke-dasharray="${on?'':'2 12'}" stroke-linecap="round"/>`})));
  m.steps.forEach((row,s)=>row.forEach((nd,i)=>{
   const x=xs(s),y=ys(s,i),R=nd.t==='boss'?58:40,done=vis.has(s+','+i),cur=s===g.pos&&i===g.cur,can=(s===g.pos+1)&&reach.includes(i);
-  const t=nd.r||nd.t,fill=nd.t==='boss'?'#7a1e24':t==='elite'?'#5a2340':t==='camp'?'#6a3a14':t==='treasure'?'#5c4a12':'#2b2340';
+  const t=nd.r||nd.t,fill=nd.t==='boss'?'#7a1e24':t==='elite'?'#5a2340':t==='camp'?'#6a3a14':t==='treasure'?'#5c4a12':t==='shop'?'#1f5a4a':'#2b2340';
   nodes+=`<g class="node ${can?'reach':done?'done':'dim'}" ${can?`data-a="enter" data-i="${i}"`:''} role="${can?'button':'img'}" aria-label="${t}">
    <circle class="ring" cx="${x}" cy="${y}" r="${R}" fill="${fill}" stroke="#ffffff55" stroke-width="3"/>
    <svg x="${x-R*.6}" y="${y-R*.6}" width="${R*1.2}" height="${R*1.2}" viewBox="0 0 24 24" fill="none" stroke="${done?'#f2b33d':'#f6eddc'}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${IP[ROOMIC[t]]}</svg>
@@ -368,13 +412,21 @@ function startFight(kind){
  g.fight={kind,round:1,phase:0,enemies:list,queue:[],deck:{},wipe:false,won:false,lost:g.lostTime?1:0,hurt:{},seed:Date.now()%1e6};
  g.lostTime=0;
  const tired=g.tired>0;if(tired)g.tired--;
- g.heroes.forEach(x=>{x.shield=x.cls==='knight'&&x.hp>0?2:0;x.tsh=0;x.poison=0;x.stuck=0;x.spUsed=0;if(tired&&x.hp>0)x.hp=Math.max(1,x.hp-3)});
+ g.heroes.forEach(x=>{x.shield=x.hp>0?(x.cls==='knight'?2:0)+2*(x.ar||0):0;x.tsh=0;x.poison=0;x.stuck=0;x.spUsed=0;x.owl=0;if(tired&&x.hp>0)x.hp=Math.max(1,x.hp-3)});
  g.screen='fight';
 }
 const alive=()=>g.fight.enemies.filter(e=>e.hp>0);
 const standing=()=>g.heroes.filter(h=>h.hp>0);
-function drawCard(type){const f=g.fight,E=EN[type];let d=f.deck[type];if(!d||!d.length){d=E.i.map((_,k)=>k);for(let k=d.length-1;k>0;k--){const j=Math.floor(Math.random()*(k+1));[d[k],d[j]]=[d[j],d[k]]}}const c=d.pop();f.deck[type]=d;return {...E.i[c]}}
-function rollOne(type){const E=EN[type];if(E.kind==='boss')return drawCard(type);return {...E.i[Math.floor(Math.random()*6/2)]}}
+function drawCard(type){const f=g.fight,E=EN[type];let d=f.deck[type];if(!d||!d.length){d=E.i.map((_,k)=>k);for(let k=d.length-1;k>0;k--){const j=Math.floor(Math.random()*(k+1));[d[k],d[j]]=[d[j],d[k]]}}const c=d.pop();f.deck[type]=d;return {...E.i[c],ix:c}}
+function rollOne(type){const E=EN[type];if(E.kind==='boss')return drawCard(type);const ix=Math.floor(Math.random()*3);return {...E.i[ix],ix}}
+/* Owl Feather, once per fight for each standing owner: one enemy swaps one move for a different one. A boss's old card goes back into its deck */
+const owls=()=>g.heroes.filter(h=>h.tr===2&&h.hp>0&&!h.owl);
+const canOwl=()=>g.fight.phase<2&&owls().length>0&&!unrolled();
+function useOwl(id,sl){const f=g.fight,e=f.enemies.find(x=>x.id===id),E=EN[e.type],old=e[sl],was=E.i[old.ix]||old,same=n=>n.t===was.t&&n.v===was.v;let n;
+ do n=rollOne(e.type);while(same(n));
+ const d=f.deck[e.type];if(d&&old.ix!=null&&!d.includes(old.ix))d.splice(Math.floor(Math.random()*(d.length+1)),0,old.ix);
+ if(f.howl&&e.type==='wolf'&&n.k==='atk')n.v++;
+ e[sl]=n;owls()[0].owl=1;g.ui={k:'info',id,s:sl,owl:1}}
 function rollIntents(){const f=g.fight,by={};alive().forEach(e=>(by[e.type]=by[e.type]||[]).push(e));
  Object.entries(by).forEach(([t,es])=>{const a=rollOne(t);let b=null;if(es.some(e=>e.angry))b=rollOne(t);es.forEach(e=>{e.int={...a};e.int2=e.angry&&b?{...b}:null;
   if(f.howl&&t==='wolf')[e.int,e.int2].forEach(n=>{if(n&&n.k==='atk')n.v++})})})}
@@ -414,6 +466,13 @@ function wake(){g.wipes=(g.wipes||0)+1;const need=Math.min(3,g.wipes);
  g.heroes.forEach(h=>{h.hp=Math.ceil(h.max/2);h.shield=0;h.poison=0;h.stuck=0;h.spUsed=0});
  const V=g.map.visited;let ci=-1;V.forEach((v,k)=>{if(g.map.steps[v[0]][v[1]].t==='camp'&&k<V.length-1)ci=k});V.splice(ci+1);const pv=V[ci];g.pos=pv?pv[0]:-1;g.cur=pv?pv[1]:null;
  g.fight=null;g.room=null;g.screen='map';g.ui={k:'price',need,ch:[]}}
+const earn=k=>g.heroes.forEach(h=>h.gold=(h.gold||0)+GOLD[k]);
+/* the merchant's gift at the entrance to dungeons 2 and 3: nobody falls more than one tier behind */
+const gifts=t=>g.heroes.flatMap(h=>[['wp',ARMS[h.cls]],['ar','שריון']].filter(([k])=>(h[k]||0)<t).map(([k,n])=>({h,k,n:`${n} ${TIER[t]} ל${CLASSES[h.cls].n}`})));
+function setGear(h,k,v){if(k==='ar'&&g.fight&&h.hp>0)h.shield=Math.max(0,h.shield+2*(v-(h.ar||0)));h[k]=v}
+function buy(k){const h=g.heroes[g.room.who||0],t=g.dungeon+1,G=GOODS.find(x=>x[0]===k),cost=G?G[2]:GEAR;if((h.gold||0)<cost)return;h.gold-=cost;
+ if(k==='trinket')h.tr=t;
+ if(G)(g.room.got=g.room.got||[]).push([g.room.who||0,k]);else setGear(h,k,t)}
 function payPrice(){g.ui.ch.forEach(k=>{if(k==='tired')g.tired=2;if(k==='lost')g.lostTime=1;if(k==='snack')g.snack=(g.snack||0)+1});g.ui=null}
 
 /* ---------- what an intent does ---------- */
@@ -473,10 +532,14 @@ const tough=e=>EN[e.type].kind==='elite'||EN[e.type].kind==='boss';
 const weakHit=(e,v)=>tough(e)?Math.floor(v*1.5):v*2,weakTag=e=>tough(e)?'\u2066×1½\u2069':'×2';
 /* what the board adds to a hit by itself: weakness first, then Sharp Eye and Dizzy are added */
 function bonuses(h,e){return{x2:EN[e.type].w===SKILLS[h.cls].w,eye:h.cls==='archer'&&(e.dizzy||e.hp<e.max)?1:0,diz:e.dizzy?3:0}}
+const addsText=(h,e)=>{const b=bonuses(h,e);return[b.x2?'חולשה '+weakTag(e):'',b.eye?'עין חדה &lrm;+1':'',b.diz?'מסוחרר &lrm;+3':'',e.shield&&h.cls!=='wizard'?`מגן ${e.shield}`:''].filter(Boolean)};
 function total(h,e,base){const b=bonuses(h,e);return(b.x2?weakHit(e,base):base)+b.eye+b.diz}
 /* Double Shot: a second arrow at the same enemy does half its full damage, rounded down but at least 1 */
 const halved=(u,e)=>!!u.second&&u.first===e.id,arrow=(u,h,e,base)=>{const v=total(h,e,base);return halved(u,e)?Math.max(1,Math.floor(v/2)):v};
 function powHit(h,e,base,v=total(h,e,base)){e.dizzy=0;enemyDmg(e,v,h.cls==='wizard')}
+/* an ordinary attack from the enemy's sheet: the hero's weapon, weakness, Sharp Eye and Dizzy are all added here */
+function swing(d){const u=g.ui,h=g.heroes[u.by],e=g.fight.enemies.find(x=>x.id===u.id),w=WPN[h.wp||0];
+ powHit(h,e,0,total(h,e,d.v==='steady'?w[2]:+d.v+w[1])+(u.cheer?1:0));g.ui=null;checkEnd()}
 /* a tap that carries out the open power; d holds what was chosen */
 function usePower(d){const u=g.ui,h=g.heroes[u.id],p=POW[h.cls][u.s],f=g.fight,foe=id=>f.enemies.find(e=>e.id===id);
  const wild=+d.v+WPN[h.wp||0][1],base=d.v==='steady'?WPN[h.wp||0][2]:wild;let more=null;
@@ -546,13 +609,15 @@ function react(a,d,o,changed){
   case 'start':P('horn');return;
   case 'enter':{P('move');const s=.6;
    if(g.screen==='fight'){P('fight',s);if(f.kind!=='fight')P(f.kind==='boss'?'roar-'+f.enemies[0].type:f.enemies[0].type+'-atk',s+.9)}
-   else P({treasure:'chest',camp:'campfire'}[g.room.t]||['spring','trap','coins','riddle','horn'][g.room.ev],s);return}
+   else P({treasure:'chest',camp:'campfire'}[g.room.t]||(g.room.t==='shop'?'coins':['spring','trap','coins','riddle','horn'][g.room.ev]),s);return}
   case 'evfight':P('fight');return;
   case 'wake':Snd.hush();P('wake');return;
-  case 'won':Snd.hush();P(g.screen==='end'?'the-end':'chest');return;
-  case 'tomap':case 'pay':P('card');return;
+  case 'won':Snd.hush();P(g.screen==='end'?'the-end':'coins');return;
+  case 'buy':P('coins');return;
+  case 'tomap':if(o.room&&o.room.t==='treasure'){P('coins');return}
+  case 'pay':P('card');return;
   case 'camp':P('heal');return;
-  case 'roll':P('reveal');return;
+  case 'roll':case 'owlgo':P('reveal');return;
   case 'rid':P(g.room.ok?'coins':'tap');return;
   case 'next':P(f.phase===1?'hero-turn':f.phase===2?'enemy-turn':'tap');break;
   case 'hrow':case 'erow':P('move');return;
@@ -565,8 +630,8 @@ function react(a,d,o,changed){
    else P({angry:'angry',back:'move',stuck:'web',swap:'wings',summon:n.e==='goblin'?'horn':'roar-spiderQueen'}[n.fx]||y+'-atk');
    break}
  }
- const did=['abdie','abgo','abheal'].includes(a),deals=a==='num'||did;
- if(did){const u=o.ui,c=o.heroes[u.id].cls;P(u.second?'atk-'+c:u.s+'-'+c);t=.5}
+ const did=['abdie','abgo','abheal','swing'].includes(a),deals=a==='num'||did;
+ if(did){const u=o.ui,sw=a==='swing',c=o.heroes[sw?u.by:u.id].cls;P(u.second||sw?'atk-'+c:u.s+'-'+c);t=.5}
  let any=false;const at=(n,x=0)=>{any=true;P(n,t+x)};
  const was=o.heroes,H=g.heroes;
  if(was.length===H.length){const some=fn=>H.some((h,i)=>fn(h,was[i])),sh=h=>h.shield+(h.tsh||0);
@@ -644,7 +709,10 @@ function top(title,sub,extra=''){return `<div class="top"><h2>${title}${sub?` <s
  ${sndBtn()}${fullBtn()}
  <button data-a="rot" aria-label="סיבוב המסך">${I('rot')}</button>
  <button data-a="menu" aria-label="משחק חדש">${I('x')}</button></div>`}
-function heroChip(h,i){return `<button class="chip" style="--c:${h.c}" data-a="pad" data-t="h" data-id="${i}">${heroSvg(h.cls,h.c)}<b>${h.hp}</b><span class="sub">/ ${h.max}</span>${h.hp<=0?'<span class="sub">Zzz</span>':''}</button>`}
+function heroChip(h,i){return `<button class="chip" style="--c:${h.c}" data-a="pad" data-t="h" data-id="${i}">${heroSvg(h.cls,h.c)}<b>${h.hp}</b><span class="sub">/ ${h.max}</span>${h.hp<=0?'<span class="sub">Zzz</span>':''}${purse(h)}${gearTags(h)}</button>`}
+const purse=h=>`<span class="gold" title="מטבעות">${I('coin')}${h.gold||0}</span>`;
+const gearTag=(h,k)=>h[k]?`<span class="gear" title="${k==='wp'?ARMS[h.cls]:'שריון'} ${TIER[h[k]]}">${I(k==='wp'?SKILLS[h.cls].w:'shield')}&lrm;+${k==='wp'?h.wp:2*h.ar}</span>`:'';
+const gearTags=h=>gearTag(h,'wp')+gearTag(h,'ar')+(h.tr?`<span class="gear" title="${TRINKET[h.tr-1]}">${I(h.tr===2?'owl':'magic')}</span>`:'');
 const sndBtn=()=>`<button data-a="snd" aria-label="צלילים">${I(Snd.set.m||Snd.set.s?'sound':'mute')}</button>`;
 function render(){
  app.className=(g.rot?'rot':'')+(FS.x()?' fsx':'');let o='';const BG=g.heroes.length&&['map','fight','room'].includes(g.screen)&&DUNGEONS[g.dungeon].bg;app.style.background=BG?`linear-gradient(#140f1ab3,#140f1ae6),url(${BG}) center/cover`:'';
@@ -666,10 +734,19 @@ function renderSetup(){const s=g.setup;
   <div class="cls">${Object.keys(CLASSES).map(k=>`<button class="${s.cls[i]===k?'on':''}" data-a="cls" data-i="${i}" data-k="${k}">${CLASSES[k].n}</button>`).join('')}</div></div>`).join('')}</div>
  <div class="row2" style="margin-top:18px"><button class="go" data-a="start" style="font-size:22px;min-width:220px">יוצאים להרפתקה!</button></div>
  <p class="note">צבע כל גיבור תואם למושב שלו בפסל. המספרים לפי טיוטת החוקים. <a href="credits.html" style="color:inherit">קרדיטים לתמונות ולצלילים</a></p></div>`}
+function renderShop(){const r=g.room,who=r.who||0,h=g.heroes[who],t=g.dungeon+1,gold=h.gold||0;
+ const item=(k,ic,n,x,cost,has)=>`<button data-a="buy" data-k="${k}" ${has||gold<cost?'disabled':''}>${I(ic)}<b>${n}</b><small>${x}</small>${has?'<span class="gold">יש לך!</span>':`<span class="gold">${I('coin')}${cost}</span>`}</button>`;
+ const got=g.heroes.map((x,i)=>{const c={};(r.got||[]).filter(y=>y[0]===i).forEach(y=>c[y[1]]=(c[y[1]]||0)+1);const l=Object.entries(c).map(([k,n])=>GOODS.find(y=>y[0]===k)[3][t-1]+(n>1?' ×'+n:''));return l.length?`<b>${CLASSES[x.cls].n}:</b> ${l.join(', ')}`:''}).filter(Boolean);
+ return top(DUNGEONS[g.dungeon].n,'')+`<div class="room shop"><div class="sheet"><h1>הסוחר</h1>
+ <div class="buyers">${g.heroes.map((x,i)=>`<button class="${i===who?'on':''}" style="--c:${x.c}" data-a="buyer" data-i="${i}" aria-pressed="${i===who}">${heroSvg(x.cls,x.c)}<span>${CLASSES[x.cls].n}<br>${purse(x)}</span>${gearTags(x)}</button>`).join('')}</div>
+ <div class="goods">${item('wp',SKILLS[h.cls].w,`${ARMS[h.cls]} ${TIER[t]}`,`<span dir="ltr">+${t}</span> נזק בכל מכה${t===3?', ומכה בטוחה שווה 4':''}`,GEAR,(h.wp||0)>=t)}${item('ar','shield',`שריון ${TIER[t]}`,`${2*t} מגן בתחילת כל קרב`,GEAR,(h.ar||0)>=t)}${GOODS.map(x=>item(x[0],x[0]==='trinket'&&t===2?'owl':x[1],x[3][t-1],x[4][t-1]+(x[0]==='trinket'&&h.tr&&h.tr!==t?` (במקום ${TRINKET[h.tr-1]})`:''),x[2],x[0]==='trinket'&&h.tr===t)).join('')}</div>
+ <p class="took">${got.length?`קחו מקלפי ה${TIER[t]}: ${got.join(' · ')}`:'נשק, שריון וקמע נשמרים בטאבלט. על שיקוי, מגילה או קמע לוקחים קלף.'}</p>
+ <div class="row2"><button class="go" data-a="tomap">להתראות, סוחר!</button></div></div></div>`}
 function renderRoom(){const r=g.room;let ic,t,d,btn;
- if(r.t==='treasure'){ic='chest';t='תיבת אוצר';d='כל גיבור שולף קלף שלל אחד';btn=`<button class="go" data-a="tomap">חזרה למפה</button>`}
+ if(r.t==='shop')return renderShop();
+ if(r.t==='treasure'){ic='chest';t='תיבת אוצר';d=`כל גיבור מקבל ${GOLD.treasure} מטבעות`;btn=`<button class="go" data-a="tomap">${I('coin')} לוקחים!</button>`}
  else if(r.t==='camp'){ic='fire';t='מדורה';d='בחרו אחד:';btn=`<button class="go" data-a="camp" data-k="full">${I('heart')} כולם לחיים מלאים</button><button data-a="camp" data-k="swap">${I('move')} החלפת פריט + 5 חיים</button>`}
- else{const ev=EVENTS[r.ev],R=r.rid!=null&&RIDDLES[r.rid];ic=ev.ic;t=ev.n;d=!R?ev.d:r.ok?`<b>נכון! ${R[1]}.</b><br>קבלו קלף שלל.`:R[0]+(r.no.length?'<br><b>כמעט! נסו שוב.</b>':'');btn=R&&!r.ok?r.opt.map(k=>`<button data-a="rid" data-k="${k}" style="font-size:22px;min-width:130px" ${r.no.includes(k)?'disabled':''}>${R[k]}</button>`).join(''):ev.fight?`<button class="go" data-a="evfight">${I('sword')} לקרב!</button>`:`<button class="go" data-a="evdone">בוצע</button>`}
+ else{const ev=EVENTS[r.ev],R=r.rid!=null&&RIDDLES[r.rid];ic=ev.ic;t=ev.n;d=!R?ev.d:r.ok?`<b>נכון! ${R[1]}.</b><br>כל גיבור מקבל ${GOLD.riddle} מטבעות.`:R[0]+(r.no.length?'<br><b>כמעט! נסו שוב.</b>':'');btn=R&&!r.ok?r.opt.map(k=>`<button data-a="rid" data-k="${k}" style="font-size:22px;min-width:130px" ${r.no.includes(k)?'disabled':''}>${R[k]}</button>`).join(''):ev.fight?`<button class="go" data-a="evfight">${I('sword')} לקרב!</button>`:`<button class="go" data-a="evdone">${ev.riddle?I('coin')+' לוקחים!':'בוצע'}</button>`}
  return top(DUNGEONS[g.dungeon].n,'')+`<div class="room"><div class="sheet"><div class="bigic">${I(ic)}</div><h1>${t}</h1><p>${d}</p><div class="row2">${btn}</div></div></div><div class="strip">${g.heroes.map(heroChip).join('')}</div>`}
 function chip(n){if(!n)return `<span class="il">${I('eye')} ?</span>`;const ic={atk:'sword',aoe:'fire',def:'shield',heal:'heart',spc:'star'}[n.k];
  return `<span class="il">${I(ic)}${n.v||n.v===0&&n.k!=='spc'?(n.v||''):''}${n.p?I('drop'):''}${n.st?I('web'):''}</span>${n.t?`<span class="it">${n.t}</span>`:''}`}
@@ -702,7 +779,7 @@ function enemyCard(e){const E=EN[e.type],f=g.fight;
  <div class="tools"><button data-a="erow" data-id="${e.id}" aria-label="החלפת שורה" title="החלפת שורה">${I('move')}</button><button data-a="angry" data-id="${e.id}" class="${e.angry?'on':''}" aria-label="כועס" title="כועס">${I('fire')}</button><button data-a="del" data-id="${e.id}" aria-label="הסרה" title="הסרה">${I('x')}</button>${askBtn('e',e.id)}</div>`:''}</div>`}
 function heroCard(h,i){const ko=h.hp<=0,cleric=g.heroes.some(x=>x.cls==='healer'&&x.hp>0);
  return `<div class="card hero ${ko?'ko':''}" data-a="hero" data-id="${i}" style="--c:${h.c}">${heroSvg(h.cls,h.c)}${ko?'<span class="zz">Zzz</span>':''}
- <div class="nm"><span>${CLASSES[h.cls].n}</span><span class="tags">${h.poison?`<span class="psn">${I('drop')}${h.poison}</span>`:''}${taunter()===h?`<span class="ang" title="כל האויבים תוקפים אותו">${I('taunt')}</span>`:''}${h.stuck?`<span class="stk">${I('web')}</span>`:''}${h.shield+(h.tsh||0)?`<span class="shd">${I('shield')}${h.shield+(h.tsh||0)}</span>`:''}</span></div>
+ <div class="nm"><span>${CLASSES[h.cls].n}</span><span class="tags">${h.poison?`<span class="psn">${I('drop')}${h.poison}</span>`:''}${gearTag(h,'wp')}${taunter()===h?`<span class="ang" title="כל האויבים תוקפים אותו">${I('taunt')}</span>`:''}${h.stuck?`<span class="stk">${I('web')}</span>`:''}${h.shield+(h.tsh||0)?`<span class="shd">${I('shield')}${h.shield+(h.tsh||0)}</span>`:''}</span></div>
  <button class="hp" data-a="pad" data-t="h" data-id="${i}">${I('heart')}${h.hp}<small>/ ${h.max}</small></button>
  <div class="bar"><i style="width:${100*h.hp/h.max}%"></i></div>
  ${ko?'':`<div class="tools pow">${['sp','su'].map((s,k)=>{const used=h[s+'Used'],n=SKILLS[h.cls].s[k+1][0];return `<button class="${s} ${used?'used':''}" data-a="ab" data-id="${i}" data-s="${s}" aria-label="${n}${used?' (כבר השתמשו)':''}">${I(POW[h.cls][s])}<span>${n}</span></button>`}).join('')}</div>`}
@@ -714,7 +791,7 @@ function renderFight(){const f=g.fight,D=DUNGEONS[g.dungeon];
  const hb=g.heroes.map((h,i)=>[h,i]),hf=hb.filter(x=>x[0].row==='front').map(x=>heroCard(...x)),hk=hb.filter(x=>x[0].row!=='front').map(x=>heroCard(...x));
  const ef=f.enemies.filter(e=>e.row==='front').map(enemyCard),ek=f.enemies.filter(e=>e.row!=='front').map(enemyCard);
  const extra=`<span class="round">סיבוב ${f.round}</span>${f.lost?`<span class="ph on" style="background:var(--red);color:#fff">זמן אבוד: האויבים פותחים בסיבוב חינם</span>`:''}<div class="phases">${P.map((p,k)=>`<span class="ph ${f.phase===k?'on':''}">${I(p[0])}${p[1]}</span>`).join('')}</div>
- ${f.phase===0&&!(g.solo&&!unrolled())?`<button data-a="roll">${I('dice')} הגרלה</button>`:''}<button data-a="add" aria-label="הוספת אויב">${I('plus')}</button>
+ ${f.phase===0&&!(g.solo&&!unrolled())?`<button data-a="roll">${I('dice')} הגרלה</button>`:''}${canOwl()?`<button data-a="owl">${I('owl')} נוצת ינשוף</button>`:''}<button data-a="add" aria-label="הוספת אויב">${I('plus')}</button>
  <button class="go" data-a="next">${f.phase===0&&!freeRound()?'לתור הגיבורים':f.phase===0?'לתור האויבים':f.phase===1?'לתור האויבים':'…'}</button>`;
  return top(f.kind==='boss'?'קרב בוס':f.kind==='elite'?'קרב עילית':'קרב',D.n,'')+`<div class="top" style="padding-top:0">${extra}</div>
  <div class="field"><section class="side h">${col(hk,0,'אחורה','shield')}${col(hf,0,'קדימה','sword')}</section>
@@ -722,8 +799,8 @@ function renderFight(){const f=g.fight,D=DUNGEONS[g.dungeon];
 /* the sheet a Special or Super opens: explain, choose targets, then the hit */
 function powerSheet(u){const h=g.heroes[u.id],f=g.fight,p=POW[h.cls][u.s],[name,kind,desc]=SKILLS[h.cls].s[u.s==='sp'?1:2],who=CLASSES[h.cls].n,wp=WPN[h.wp||0];
  const foes=alive(),one=p==='bash'||p==='twice',far=p==='bash'&&h.row!=='front';
- const weapon=`<h3>הנשק של ה${who}</h3><div class="tabs">${WPN.map((w,k)=>`<button class="${(h.wp||0)===k?'on':''}" data-a="abw" data-v="${k}" aria-pressed="${(h.wp||0)===k}">${w[0]}${w[1]?' &lrm;+'+w[1]:''}</button>`).join('')}</div>`;
- const adds=e=>{const b=bonuses(h,e);return[b.x2?'חולשה '+weakTag(e):'',b.eye?'עין חדה &lrm;+1':'',b.diz?'מסוחרר &lrm;+3':'',e.shield&&h.cls!=='wizard'?`מגן ${e.shield}`:'',halved(u,e)?'חץ שני: חצי נזק':''].filter(Boolean).join(' · ')};
+ const weapon=h.wp?`<p style="margin:4px 0">${ARMS[h.cls]} ${TIER[h.wp]} &lrm;+${wp[1]}: הטאבלט מוסיף לבד</p>`:'';
+ const adds=e=>[...addsText(h,e),halved(u,e)?'חץ שני: חצי נזק':''].filter(Boolean).join(' · ');
  const foeBtn=e=>{const no=blocked(h,e),off=p==='ball'&&u.tg.length&&!u.tg.includes(e.id)&&(u.tg.length>2||f.enemies.find(x=>x.id===u.tg[0]).row!==e.row);
   return `<button data-a="abt" data-id="${e.id}" class="${u.tg.includes(e.id)?'pick':''}" ${no||off?'disabled':''}>${creature(e.type)}${EN[e.type].n} · ${e.hp}<small>${no||(p==='ball'?(e.row==='front'?'קדימה':'אחורה')+(adds(e)?' · ':''):'')+adds(e)}</small></button>`};
  const dice=fn=>`<div class="nums dice">${[1,2,3,4,5,6].map(v=>`<button data-a="abdie" data-v="${v}">${v}<small>${fn(v+wp[1])}</small></button>`).join('')}</div>`;
@@ -746,7 +823,8 @@ function powerSheet(u){const h=g.heroes[u.id],f=g.fight,p=POW[h.cls][u.s],[name,
 function renderOverlay(){const u=g.ui,f=g.fight;
  if(f&&g.screen==='fight'){
   if(f.wipe)return `<div class="ov"><div class="sheet"><div class="bigic">${I('star')}</div><h1>כולם רואים כוכבים!</h1><p>אף אחד לא מת. הגיבורים מתעוררים במדורה האחרונה (או בכניסה למבוך) עם חצי חיים, והחדר הזה מתאפס ומחכה להם.</p><button class="go" data-a="wake">${I('hand')} מתעוררים!</button></div></div>`;
-  if(f.won){const last=f.kind==='boss',txt=f.kind==='elite'?'כל גיבור שולף 2 קלפי שלל ושומר אחד':last?'כל גיבור שולף שלל מהדרגה הבאה':f.kind==='event'?'כל הכבוד!':'כל גיבור שולף קלף שלל אחד';
+  if(f.won){const last=f.kind==='boss',end=last&&g.dungeon===2,gift=last&&!end?gifts(g.dungeon+1):[],
+    txt=end?'כל הכבוד!':`כל גיבור מקבל <b class="gold">${I('coin')}${GOLD[f.kind]}</b> מטבעות${gift.length?`<br>מתנה מהסוחר לדרך: ${gift.map(x=>x.n).join(', ')}`:''}`;
    return `<div class="ov"><div class="sheet"><div class="bigic">${I(last?'crown':'chest')}</div><h1>${last?'הבוס הובס!':'ניצחון!'}</h1><p>${txt}</p><button class="go" data-a="won">${last?(g.dungeon<2?'למבוך הבא':'לסיום'):'חזרה למפה'}</button></div></div>`}
   const q=f.phase===2&&qHead();
   if(q){const {e,n}=q,E=EN[e.type];
@@ -765,22 +843,33 @@ function renderOverlay(){const u=g.ui,f=g.fight;
  if(!u)return '';
  if(u.k==='pad'){const isH=u.t==='h',x=isH?g.heroes[u.id]:g.fight.enemies.find(e=>e.id===u.id);if(!x)return '';
   const name=isH?CLASSES[x.cls].n:EN[x.type].n,m=u.m||'dmg',dz=!isH&&x.dizzy&&!u.nodz;
+  if(!isH&&m==='dmg'&&u.by!=null){const h=g.heroes[u.by],w=WPN[h.wp||0],n=v=>'&lrm;−'+(total(h,x,v)+(u.cheer?1:0)),adds=[h.wp?`${ARMS[h.cls]} ${TIER[h.wp]} &lrm;+${w[1]}`:'',...addsText(h,x)].filter(Boolean).join(' · ');
+   return `<div class="ov" data-a="close"><div class="sheet" data-stop="1"><div class="now">${heroSvg(h.cls,h.c)}${I(SKILLS[h.cls].w)}<div style="width:80px;height:80px" class="big">${creature(x.type)}</div></div><h2>${CLASSES[h.cls].n} תוקף: ${name} · ${x.hp}/${x.max}</h2>
+   ${adds?`<p>הטאבלט מחשב לבד: ${adds}</p>`:''}<div class="row2"><button class="go" data-a="swing" data-v="steady" style="font-size:20px">מכה בטוחה ${n(w[2])}</button></div>
+   <h3>${I('dice')} או פרועה: מה יצא בקובייה?</h3><div class="nums dice">${[1,2,3,4,5,6].map(v=>`<button data-a="swing" data-v="${v}">${v}<small>${n(v+w[1])}</small></button>`).join('')}</div>
+   <div class="row2">${g.heroes.some(y=>y.hp<=0)?`<button data-a="cheer" class="${u.cheer?'go':''}" aria-pressed="${!!u.cheer}">חבר מעודד &lrm;+1</button>`:''}<button data-a="by">גיבור אחר</button><button data-a="close">סגירה</button></div></div></div>`}
+  const who=!isH&&m==='dmg'?`<h3>מי תוקף?</h3><div class="targets atkers">${g.heroes.map((h,i)=>{const no=h.hp<=0?'רואה כוכבים':melee(h)&&h.row!=='front'?'צריך לעבור לחזית':blocked(h,x);return `<button style="--c:${h.c}" data-a="by" data-i="${i}" ${no?'disabled':''}>${heroSvg(h.cls,h.c)}${CLASSES[h.cls].n}${no?`<small>${no}</small>`:''}</button>`}).join('')}</div><h3>או נזק אחר, למשל ממגילה</h3>`:'';
   return `<div class="ov" data-a="close"><div class="sheet" data-stop="1"><div class="big" style="width:100px;height:100px">${isH?heroSvg(x.cls,x.c):creature(x.type)}</div><h2>${name} · ${x.hp}/${x.max}</h2>
-  <div class="tabs">${[['dmg','sword','פגיעה'],['heal','heart','ריפוי'],['shd','shield','מגן']].map(t=>`<button class="${m===t[0]?'on':''}" data-a="mode" data-m="${t[0]}">${I(t[1])}${t[2]}</button>`).join('')}</div>
+  <div class="tabs">${[['dmg','sword','פגיעה'],['heal','heart','ריפוי'],['shd','shield','מגן']].map(t=>`<button class="${m===t[0]?'on':''}" data-a="mode" data-m="${t[0]}">${I(t[1])}${t[2]}</button>`).join('')}</div>${who}
   <div class="nums">${Array.from({length:12},(_,k)=>`<button data-a="num" data-v="${k+1}">${m==='dmg'?'−':'+'}${(m==='dmg'&&u.x2?weakHit(x,k+1):k+1)+(m==='dmg'&&dz?3:0)}</button>`).join('')}</div>
-  <div class="row2">${m==='shd'&&isH?`<button data-a="arm" class="${u.arm?'go':''}">${u.arm?'שריון: כל הקרב':'מיוחד: הסיבוב הזה'}</button>`:''}${m==='shd'?`<button data-a="shd0">איפוס מגן</button>`:''}${!isH&&m==='dmg'?`<button data-a="x2" class="${u.x2?'go':''}">חולשה ${weakTag(x)}</button>`:''}${!isH&&m==='dmg'&&x.dizzy?`<button data-a="nodz" class="${dz?'go':''}" aria-pressed="${!!dz}">${I('dizzy')} מסוחרר &lrm;+3</button>`:''}${!isH&&m==='dmg'&&x.shield>0&&g.heroes.some(h=>h.cls==='wizard')?`<button data-a="pierce" class="${u.pierce?'go':''}" aria-pressed="${!!u.pierce}">${I('magic')} קסם: עובר מגן</button>`:''}<button data-a="close">סגירה</button></div></div></div>`}
+  <div class="row2">${m==='shd'&&isH?`<button data-a="arm" class="${u.arm?'go':''}">${u.arm?'שריון: כל הקרב':'מיוחד: הסיבוב הזה'}</button>`:''}${m==='shd'?`<button data-a="shd0">איפוס מגן</button>`:''}${!isH&&m==='dmg'?`<button data-a="x2" class="${u.x2?'go':''}">חולשה ${weakTag(x)}</button>`:''}${!isH&&m==='dmg'&&x.dizzy?`<button data-a="nodz" class="${dz?'go':''}" aria-pressed="${!!dz}">${I('dizzy')} מסוחרר &lrm;+3</button>`:''}${!isH&&m==='dmg'&&x.shield>0&&g.heroes.some(h=>h.cls==='wizard')?`<button data-a="pierce" class="${u.pierce?'go':''}" aria-pressed="${!!u.pierce}">${I('magic')} קסם: עובר מגן</button>`:''}${isH?`<button data-a="hero" data-id="${u.id}">${I('bag')} ציוד ומטבעות</button>`:''}<button data-a="close">סגירה</button></div></div></div>`}
  if(u.k==='hero'){const h=g.heroes[u.id];if(!h)return '';const S=SKILLS[h.cls];
   return `<div class="ov" data-a="close"><div class="sheet" data-stop="1"><div style="display:flex;justify-content:center;margin-bottom:8px"><img class="hi" src="img/${h.cls}.jpg" alt="" style="--c:${h.c};width:120px;height:150px"></div><h2>${CLASSES[h.cls].n}</h2>
   <div style="margin-top:8px"><button class="hit play" data-a="play" data-s="atk-${h.cls}" aria-label="השמעת התקפה">${I('sound')}${I(S.w)}תוקף עם ${WEAK[S.w]}, ${S.at}</button><span class="hit">${I('heart')}${h.max} חיים</span></div>
+  <h3>הציוד נשמר מקרב לקרב</h3>${[['wp',ARMS[h.cls],k=>k],['ar','שריון',k=>2*k]].map(([k,n,v])=>`<div class="tabs" style="align-items:center"><b style="width:64px">${n}</b>${[0,1,2,3].map(t=>`<button class="${(h[k]||0)===t?'on':''}" data-a="gear" data-k="${k}" data-v="${t}" aria-pressed="${(h[k]||0)===t}">${t?`${TIER[t]} &lrm;+${v(t)}`:k==='wp'?'רגיל':'בלי'}</button>`).join('')}</div>`).join('')}
+  <div class="tabs" style="align-items:center"><b style="width:64px">קמע</b>${['בלי',...TRINKET].map((n,t)=>`<button class="${(h.tr||0)===t?'on':''}" data-a="gear" data-k="tr" data-v="${t}" aria-pressed="${(h.tr||0)===t}" style="font-size:15px;padding:4px">${n}</button>`).join('')}</div>
+  <div class="now"><button data-a="coin" data-v="-1" aria-label="פחות מטבע" ${h.gold?'':'disabled'}>−</button><span style="font-size:24px">${purse(h)}</span><button data-a="coin" data-v="1" aria-label="עוד מטבע">+</button></div>
   <ul class="why skills">${S.s.map(([n,k,d],i)=>`<li><div><b>${n}</b> <small>${k} · ${WHEN[k]}</small><br>${d}</div>${i?`<button class="play" data-a="play" data-s="${i===1?'sp':'su'}-${h.cls}" aria-label="השמעת ${n}">${I('sound')}</button>`:''}</li>`).join('')}</ul>
   <div class="row2"><button class="go" data-a="close">הבנתי</button></div></div></div>`}
  if(u.k==='ab')return f?powerSheet(u):'';
  if(u.k==='tip')return f?`<div class="ov" data-a="close"><div class="sheet" data-stop="1"><h2>מה הכפתורים עושים?</h2>${tipList(u.t,u.id)}<div class="row2"><button class="go" data-a="close">הבנתי</button></div></div></div>`:'';
  if(u.k==='full')return `<div class="ov" data-a="close"><div class="sheet" data-stop="1"><h2>מסך מלא</h2><p>הדפדפן הזה לא פותח מסך מלא מכאן. אפשר להוסיף את הלוח למסך הבית:</p><ol class="steps"><li>לוחצים על כפתור השיתוף של הדפדפן.</li><li>בוחרים ״הוספה למסך הבית״.</li><li>פותחים את הלוח מהסמל החדש.</li></ol><p>המשחק השמור לא עובר לשם, אז כדאי לעשות את זה לפני שמתחילים משחק חדש.</p><div class="row2"><button class="go" data-a="close">הבנתי</button></div></div></div>`;
+ if(u.k==='owl'&&f)return `<div class="ov" data-a="close"><div class="sheet" data-stop="1"><div class="bigic" style="width:80px;height:80px">${I('owl','lg')}</div><h2>נוצת ינשוף</h2><p>איזה מהלך לא מוצא חן בעיניכם? האויב ישלוף מהלך אחר. זהירות, הוא יכול להיות גם גרוע יותר!</p>
+  <div class="targets foe">${alive().flatMap(e=>['int','int2'].filter(k=>e[k]).map(k=>`<button data-a="owlgo" data-id="${e.id}" data-s="${k}">${creature(e.type)}${EN[e.type].n}<small>${chip(e[k])}</small></button>`)).join('')}</div><div class="row2"><button data-a="close">סגירה</button></div></div></div>`;
  if(u.k==='info'){const e=f&&f.enemies.find(x=>x.id===u.id),n=e&&e[u.s];if(!n)return '';const hits=n.k==='atk'||n.k==='aoe',now=hits?legalTargets(n):[];
-  return `<div class="ov" data-a="close"><div class="sheet" data-stop="1"><div class="big" style="width:100px;height:100px">${creature(e.type)}</div><h2>${EN[e.type].n}: ${n.t||KIND[n.k]}</h2>
+  return `<div class="ov" data-a="close"><div class="sheet" data-stop="1"><div class="big" style="width:100px;height:100px">${creature(e.type)}</div>${u.owl?`<h3 style="color:var(--gold)">המהלך החדש</h3>`:''}<h2>${EN[e.type].n}: ${n.t||KIND[n.k]}</h2>
   ${whyList(n)}${hits?`<div class="now"><span>${n.k==='aoe'?'עכשיו ייפגעו:':'עכשיו יכולים להיפגע:'}</span>${now.map(h=>heroSvg(h.cls,h.c)).join('')||'<b>אף אחד</b>'}</div>`:''}
-  <div class="row2"><button class="go" data-a="close">הבנתי</button>${u.s==='int'&&!g.solo?`<button data-a="ipad" data-id="${e.id}">שינוי הכוונה</button>`:''}</div></div></div>`}
+  <div class="row2"><button class="go" data-a="close">הבנתי</button>${canOwl()?`<button data-a="owlgo" data-id="${e.id}" data-s="${u.s}">${I('owl')} נוצת ינשוף: שישלוף מהלך אחר</button>`:''}${u.s==='int'&&!g.solo?`<button data-a="ipad" data-id="${e.id}">שינוי הכוונה</button>`:''}</div></div></div>`}
  if(u.k==='ipad'){const e=g.fight.enemies.find(x=>x.id===u.id);if(!e)return '';const m=u.m||(e.int&&e.int.k)||'atk';
   return `<div class="ov" data-a="close"><div class="sheet" data-stop="1"><div class="big" style="width:100px;height:100px">${creature(e.type)}</div><h2>מה ${EN[e.type].n} עומד לעשות?</h2>
   <div class="tabs">${[['atk','sword','תקיפה'],['def','shield','הגנה'],['spc','star','מיוחד']].map(t=>`<button class="${m===t[0]?'on':''}" data-a="imode" data-m="${t[0]}">${I(t[1])}${t[2]}</button>`).join('')}</div>
@@ -804,8 +893,8 @@ function renderOverlay(){const u=g.ui,f=g.fight;
 function enterNode(i){const s=g.pos+1,nd=g.map.steps[s][i];g.pos=s;g.cur=i;g.map.visited.push([s,i]);
  let t=nd.t;if(t==='q'){const r=Math.random();nd.r=r<.5?'event':r<.75?'fight':'treasure';t=nd.r}
  if(t==='fight'||t==='elite'||t==='boss')startFight(t);
- else if(t==='event'){g.room={t:'event',ev:Math.floor(Math.random()*EVENTS.length)};g.screen='room';
-  if(g.solo&&EVENTS[g.room.ev].ic==='q'){let left=RIDDLES.map((_,k)=>k).filter(k=>!(g.asked||[]).includes(k));if(!left.length){left=RIDDLES.map((_,k)=>k);g.asked=[]}
+ else if(t==='event'){g.room={t:'event',ev:Math.floor(Math.random()*EVENTS.length)};g.screen='room';if(EVENTS[g.room.ev].shop){nd.r='shop';g.room={t:'shop'};return}
+  if(EVENTS[g.room.ev].riddle){let left=RIDDLES.map((_,k)=>k).filter(k=>!(g.asked||[]).includes(k));if(!left.length){left=RIDDLES.map((_,k)=>k);g.asked=[]}
    const rid=pick(Math.random,left),opt=[1,2,3];for(let k=2;k>0;k--){const j=Math.floor(Math.random()*(k+1));[opt[k],opt[j]]=[opt[j],opt[k]]}
    g.asked=[...(g.asked||[]),rid];Object.assign(g.room,{rid,opt,no:[],ok:0})}}
  else{g.room={t};g.screen='room'}}
@@ -826,12 +915,19 @@ document.addEventListener('click',ev=>{
   case 'cnt':return act(()=>g.setup.n=+d.n);
   case 'solo':return act(()=>g.setup.solo=+d.v);
   case 'cls':return act(()=>g.setup.cls[+d.i]=d.k);
-  case 'start':return act(()=>{g.solo=g.setup.solo?1:0;g.asked=[];g.heroes=Array.from({length:g.setup.n},(_,i)=>{const c=g.setup.cls[i];return{cls:c,c:COLORS[i],max:CLASSES[c].hp,hp:CLASSES[c].hp,shield:0,poison:0,stuck:0,row:CLASSES[c].row}});g.wipes=0;g.snack=0;g.tired=0;g.lostTime=0;g.dungeon=0;g.map=makeMap(Date.now()>>>0);g.pos=-1;g.cur=null;g.screen='map'});
+  case 'start':return act(()=>{g.solo=g.setup.solo?1:0;g.asked=[];g.heroes=Array.from({length:g.setup.n},(_,i)=>{const c=g.setup.cls[i];return{cls:c,c:COLORS[i],max:CLASSES[c].hp,hp:CLASSES[c].hp,shield:0,poison:0,stuck:0,gold:0,wp:0,ar:0,tr:0,row:CLASSES[c].row}});g.wipes=0;g.snack=0;g.tired=0;g.lostTime=0;g.dungeon=0;g.map=makeMap(Date.now()>>>0);g.pos=-1;g.cur=null;g.screen='map'});
   case 'enter':return act(()=>enterNode(+d.i));
-  case 'tomap':return act(toMap);
+  case 'tomap':return act(()=>{if(g.room&&g.room.t==='treasure')earn('treasure');toMap()});
+  case 'buyer':g.room.who=+d.i;save();return render();
+  case 'buy':return act(()=>buy(d.k));
+  case 'gear':return act(()=>setGear(g.heroes[g.ui.id],d.k,+d.v));
+  case 'coin':return act(()=>{const h=g.heroes[g.ui.id];h.gold=Math.max(0,(h.gold||0)+ +d.v)});
+  case 'by':g.ui.by=d.i==null?null:+d.i;save();return render();
+  case 'cheer':g.ui.cheer=!g.ui.cheer;save();return render();
+  case 'swing':return act(()=>swing(d));
   case 'camp':return act(()=>{g.heroes.forEach(h=>h.hp=d.k==='full'?h.max:Math.min(h.max,h.hp+5));toMap()});
   case 'rid':return act(()=>{const k=+d.k;if(k===1)g.room.ok=1;else g.room.no.push(k)});
-  case 'evdone':return act(()=>{const e=EVENTS[g.room.ev];g.heroes.forEach(h=>{if(e.heal)h.hp=Math.min(h.max,h.hp+e.heal);if(e.dmg&&h.hp>0)h.hp=Math.max(1,h.hp-e.dmg)});toMap()});
+  case 'evdone':return act(()=>{const e=EVENTS[g.room.ev];if(e.riddle)earn('riddle');g.heroes.forEach(h=>{if(e.heal)h.hp=Math.min(h.max,h.hp+e.heal);if(e.dmg&&h.hp>0)h.hp=Math.max(1,h.hp-e.dmg)});toMap()});
   case 'evfight':return act(()=>{startFight('fight');g.fight.kind='event'});
   case 'pad':return act(()=>g.ui={k:'pad',t:d.t,id:d.t==='h'?+d.id:d.id,m:d.m||'dmg'});
   case 'mode':return act(()=>g.ui.m=d.m);
@@ -845,10 +941,11 @@ document.addEventListener('click',ev=>{
   case 'hero':if(ev.target.closest('.tools,.tip'))return; // a near miss on a button is not a tap on the card
    g.ui={k:'hero',id:+d.id};save();return render();
   case 'tip':g.ui=tipOpen(d.t,d.id)?null:{k:'tip',t:d.t,id:d.id};save();return render();
+  case 'owl':g.ui={k:'owl'};save();return render();
+  case 'owlgo':return act(()=>useOwl(d.id,d.s));
   case 'ab':g.ui={k:'ab',id:+d.id,s:d.s,tg:[]};save();return render();
   case 'abt':{const u=g.ui,i=u.tg.indexOf(d.id);if(POW[g.heroes[u.id].cls][u.s]!=='ball')u.tg=[d.id];else if(i>=0)u.tg.splice(i,1);else if(u.tg.length<3)u.tg.push(d.id);save();return render()}
   case 'abback':g.ui.tg=[];save();return render();
-  case 'abw':g.heroes[g.ui.id].wp=+d.v;save();return render();
   case 'abdie':case 'abgo':case 'abheal':return act(()=>usePower(d));
   case 'abundo':return act(()=>{const u=g.ui;g.heroes[u.id][u.s+'Used']=0;u.tg=[]});
   case 'why':g.ui=g.ui&&g.ui.k==='why'?null:{k:'why'};save();return render();
@@ -879,7 +976,7 @@ document.addEventListener('click',ev=>{
   case 'next':if(unrolled()&&!d.sure){g.ui={k:'sure'};save();return render()}
    return act(()=>{g.ui=null;nextPhase()});
   case 'hit':return act(()=>hit(+d.i));
-  case 'won':return act(()=>{g.heroes.forEach(h=>{if(h.hp<=0)h.hp=Math.min(h.max,3);h.poison=0;h.stuck=0});if(g.fight.kind==='boss'){if(g.dungeon<2){g.dungeon++;g.heroes.forEach(h=>h.suUsed=0);g.wipes=0;g.snack=0;g.map=makeMap(Date.now()>>>0);g.pos=-1;g.cur=null;toMap()}else{g.fight=null;g.screen='end'}}else toMap()});
+  case 'won':return act(()=>{g.heroes.forEach(h=>{if(h.hp<=0)h.hp=Math.min(h.max,3);h.poison=0;h.stuck=0});const boss=g.fight.kind==='boss';if(!(boss&&g.dungeon===2))earn(g.fight.kind);if(boss){if(g.dungeon<2){g.dungeon++;g.fight=null;gifts(g.dungeon).forEach(x=>setGear(x.h,x.k,g.dungeon));g.heroes.forEach(h=>h.suUsed=0);g.wipes=0;g.snack=0;g.map=makeMap(Date.now()>>>0);g.pos=-1;g.cur=null;toMap()}else{g.fight=null;g.screen='end'}}else toMap()});
  }
 });
 
@@ -893,6 +990,8 @@ function start(data){
  let s=data&&data.screen?data:null;
  if(!s){try{s=JSON.parse(localStorage.getItem(KEY))}catch(e){}}
  g=s&&s.screen?s:fresh();
+ /* a game saved before there was gold */
+ if(g.heroes.some(h=>h.gold==null)){g.heroes.forEach(h=>{h.gold=h.gold||0;h.ar=h.ar||0});if(g.map)addShops(g.map,g.pos+1);if(g.room&&g.room.t==='event'&&EVENTS[g.room.ev].shop)g.room={t:'shop'}}
  render();
 }
 start();
