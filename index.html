@@ -180,17 +180,17 @@ const EN={
  bat:{n:'עטלף',kind:'min',hp:2,w:'arrow',i:[A(1,'נשיכה · גיבור אקראי',{w:'any'}),A(1,'נשיכה'),SP('מתעופף: חרבות לא פוגעות בו')]},
  goblin:{n:'גובלין',kind:'reg',hp:5,w:'sword',i:[A(2,'דקירה'),A(2,'דקירה'),DF(2,'מתחבא')]},
  skeleton:{n:'שלד',kind:'reg',hp:6,w:'holy',i:[A(2,'חיתוך'),A(3,'חיתוך'),DF(3,'רעשן')]},
- orc:{n:'אורק בריון',kind:'elite',hp:12,w:'arrow',i:[A(4,'מכה'),AO(2,'רקיעה · כל מי שבחזית','front'),SP('שאגה: נהיה כועס','angry')]},
+ orc:{n:'אורק בריון',kind:'elite',hp:6,per:3,w:'arrow',i:[A(4,'מכה'),AO(2,'רקיעה · כל מי שבחזית','front'),SP('שאגה: נהיה כועס','angry')]},
  goblinKing:{n:'מלך הגובלינים',kind:'boss',hp:12,per:8,w:'sword',i:[A(5,'אלה ענקית · גיבור בחזית',{w:'front'}),AO(2,'נחיתת בטן · כולם','all'),SP('קורא לשומרים: 2 גובלינים מצטרפים','summon',{e:'goblin',n:2,max:2}),DF(4,'ברק הכתר'),A(3,'תפיסה · גיבור אקראי',{w:'any'})]},
  spiderling:{n:'עכבישון',kind:'min',hp:4,w:'sword',i:[A(2,'נשיכה + רעל',{p:1}),A(2,'נשיכה'),A(0,'קורים: גיבור אחד תקוע',{st:1})]},
  wolf:{n:'זאב',kind:'reg',hp:8,w:'arrow',i:[A(3,'נשיכה'),A(4,'זינוק · גיבור אקראי',{w:'any'}),SP('יללה: כל זאב +1 נזק עד סוף הקרב')]},
  ghost:{n:'רוח',kind:'reg',hp:7,w:'holy',i:[A(3,'בוּ!'),A(3,'עוברת דרך קירות · גיבור מאחור',{w:'back'}),DF(4,'נעלמת')]},
- troll:{n:'טרול עצים',kind:'elite',hp:18,w:'magic',i:[A(6,'אלה'),AO(3,'סחרור · כל מי שבחזית','front'),HL(5,'צומח מחדש')]},
+ troll:{n:'טרול עצים',kind:'elite',hp:12,per:3,w:'magic',i:[A(6,'אלה'),AO(3,'סחרור · כל מי שבחזית','front'),HL(5,'צומח מחדש')]},
  spiderQueen:{n:'מלכת העכבישים',kind:'boss',hp:18,per:12,w:'holy',i:[A(6,'ניבים + רעל',{p:1}),SP('סערת קורים: כל הגיבורים תקועים','stuck'),SP('דגירה: 2 עכבישונים מצטרפים','summon',{e:'spiderling',n:2}),AO(3,'הצלפת רגל · כל מי שבחזית','front'),SP('טיפוס: רק חיצים וקסם פוגעים בה הסיבוב')]},
  imp:{n:'שדון אש',kind:'min',hp:5,w:'magic',i:[A(3,'יריקת אש · גיבור מאחור',{w:'back'}),A(3,'יריקת אש'),SP('קפיצה: עובר לאחור','back')]},
  golem:{n:'גולם לבה',kind:'reg',hp:11,w:'holy',i:[A(4,'אגרוף'),A(5,'אגרוף'),DF(6,'מתקשה')]},
  darkKnight:{n:'אביר האופל',kind:'reg',hp:10,w:'sword',i:[A(4,'חיתוך'),A(5,'הסתערות · גיבור אקראי',{w:'any'}),DF(4,'שמירה: מגן לכל האויבים','allE')]},
- giant:{n:'ענק האש',kind:'elite',hp:26,w:'arrow',i:[A(8,'פטיש'),AO(4,'רעידה · כולם','all'),SP('זעם: נהיה כועס','angry')]},
+ giant:{n:'ענק האש',kind:'elite',hp:20,per:3,w:'arrow',i:[A(8,'פטיש'),AO(4,'רעידה · כולם','all'),SP('זעם: נהיה כועס','angry')]},
  dragon:{n:'אמבר הדרקון',kind:'boss',hp:25,per:16,w:'arrow',i:[A(8,'טופר · גיבור בחזית',{w:'front'}),AO(4,'נשימת אש · כולם','all'),SP('משב כנפיים: כל הגיבורים מחליפים שורה','swap'),DF(8,'ערימת אוצר'),A(5,'הצלפת זנב · גיבור אקראי',{w:'any'})]}};
 const DUNGEONS=[
  {n:'מערות הגובלינים',m:['#4a3a5c','#1e1726'],bg:'img/bg-caves.jpg',min:['slime','bat'],reg:['goblin','skeleton'],elite:'orc',boss:'goblinKing'},
@@ -291,7 +291,8 @@ function mapSvg(){
 
 /* ---------- fights ---------- */
 let uid=Date.now()%100000;
-function mkEnemy(type,row,hp){const E=EN[type];hp=hp||E.hp;return{id:'e'+(uid++),type,hp,max:hp,shield:0,row,int:null,int2:null,angry:0}}
+/* elites and bosses have per: extra HP for each hero */
+function mkEnemy(type,row,hp){const E=EN[type];hp=hp||E.hp+(E.per||0)*g.heroes.length;return{id:'e'+(uid++),type,hp,max:hp,shield:0,row,int:null,int2:null,angry:0}}
 function startFight(kind){
  const D=DUNGEONS[g.dungeon],h=g.heroes.length,r=rnd(Date.now()),list=[];
  if(kind==='boss'){const B=EN[D.boss];list.push(mkEnemy(D.boss,'front',B.hp+B.per*h+5*(g.snack||0)))}
