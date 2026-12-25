@@ -5,6 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>לוח המבוך</title>
 <meta name="robots" content="noindex">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="לוח המבוך">
+<meta name="theme-color" content="#1b1622">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="img/icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;600;800&family=Secular+One&display=swap" rel="stylesheet">
 <style>
@@ -73,7 +80,9 @@ svg.i{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2;stroke
 .side.h{background:linear-gradient(to left,#2b2a4580,#24203a80)}
 .side.e{background:linear-gradient(to right,#3a202680,#2c1c2580)}
 .map.bg svg.board line{stroke-opacity:.55}
-.col{flex:1;display:flex;flex-direction:column;gap:10px;overflow-y:auto}
+.col{flex:1;display:flex;flex-direction:column;gap:8px}
+/* the cards of one row; fitField() sets how many stand side by side (--n) and how small they are */
+.stack{flex:1;min-height:0;display:grid;grid-template-columns:repeat(var(--n,1),minmax(0,1fr));gap:10px;align-content:start}
 .col h3{font-size:17px;color:var(--dim);text-align:center;display:flex;align-items:center;justify-content:center;gap:6px}
 .card{background:var(--panel);border-radius:18px;padding:8px;display:grid;grid-template-columns:78px minmax(0,1fr);gap:4px 8px;align-items:center;position:relative;border-inline-start:8px solid var(--c,transparent)}
 .card .spr{grid-row:span 3;width:78px;height:78px}
@@ -103,7 +112,7 @@ svg.i{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2;stroke
 .wk,.ang,.psn,.stk{display:inline-flex;align-items:center;gap:2px;border-radius:10px;padding:2px 6px;font-weight:800;font-size:14px}
 .wk{background:#00000055;color:#ffe7b0}.ang{background:#7a1e24;color:#ffb0a0}.psn{background:#2f5a1e;color:#c8f5a8}.stk{background:#4a4a5a;color:#eee}
 .tags svg.i{width:16px;height:16px}
-.intent{flex-direction:column;gap:0;line-height:1.15;padding:4px 8px}
+.intent{min-height:54px;flex-direction:column;gap:0;line-height:1.15;padding:4px 8px}
 .il{display:inline-flex;align-items:center;gap:4px}.il svg.i{width:22px;height:22px}
 .it{font-size:13px;font-weight:400;opacity:.9}
 .intent{position:relative}
@@ -145,9 +154,42 @@ svg.i{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2;stroke
 .dice button{flex-direction:column;gap:0;line-height:1.15}.dice small{font-size:14px;font-weight:600;color:var(--gold)}
 .sheet h3{margin-top:14px}
 .empty{color:var(--dim);text-align:center;font-size:14px;padding:12px;border:2px dashed var(--line);border-radius:14px}
+/* tighter cards for crowded fights */
+.side.d1,.side.d2{padding:8px;gap:8px}
+.card .nm>span:first-child{min-width:min-content}
+.d1 .stack,.d2 .stack{gap:8px}
+.d1 .card{grid-template-columns:58px minmax(0,1fr);padding:6px;gap:3px 6px;border-inline-start-width:6px}
+.d1 .card .spr{width:58px;height:68px}
+.d1 .hp{min-height:38px;font-size:25px}
+.d1 .tools,.d2 .tools{gap:4px}
+.d1 .tools.pow button:not(.go){min-height:50px;padding:3px 2px;font-size:13px}
+.d1 .tools button{min-height:40px}
+.d2 .card{grid-template-columns:46px minmax(0,1fr);padding:5px;gap:2px 5px;border-inline-start-width:5px;border-radius:14px}
+.d2 .card .spr{width:46px;height:56px}
+.d2 .card .nm{font-size:14px}
+.d2 .hp{min-height:32px;font-size:22px}
+.d2 .bar{height:5px}
+.d2 .intent{font-size:18px;min-height:42px;padding:2px 6px}
+.d2 .it{font-size:12px}
+.d2 .tools.pow button:not(.go){min-height:42px;padding:2px;font-size:12px;gap:0}
+.d2 .tools.pow svg.i{width:20px;height:20px}
+.d2 .tools button{min-height:36px;padding:2px 6px}
+.d2 .tools button:not(.go){min-width:30px}
+.d2 .tools .ask{flex-basis:30px}
+/* iPad Safari draws its own X in the screen's top left corner in full screen, so nothing of ours goes there */
+#app.fsx>.top:first-child,#app.fsx>.setup>.top:first-child{padding-left:76px}
+#app.fsx.rot>.top:first-child,#app.fsx.rot>.setup>.top:first-child{padding-left:0}
+#app.fsx.rot{padding-bottom:60px}
+.steps{text-align:start;font-size:19px;line-height:1.5;margin:12px 0;padding-inline-start:28px}
+.steps li+li{margin-top:8px}
 /* modal */
 .ov{position:fixed;inset:0;background:#0b0810cc;display:flex;align-items:center;justify-content:center;padding:16px;z-index:5}
 .sheet{background:var(--panel);border-radius:26px;padding:20px;width:min(640px,100%);max-height:100%;overflow:auto;border:2px solid var(--line);text-align:center}
+.sheet.tight{width:min(960px,100%);padding:14px 20px}
+.sheet.tight .targets{gap:8px;margin:8px 0}
+.sheet.tight .targets button{min-height:110px;padding:6px;font-size:16px}
+.sheet.tight .targets .spr{width:70px;height:70px}
+.sheet.tight p{margin:4px 0 8px;font-size:17px}
 .sheet .big{width:140px;height:140px;margin:0 auto}
 .sheet p{color:var(--dim);margin:8px 0 14px;font-size:19px}
 .tabs{display:flex;gap:8px;margin:12px 0}
@@ -261,6 +303,8 @@ const IP={
  mend:'<path d="M19 14c1.5-1.5 3-3.2 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.8 0-3 .5-4.5 2-1.5-1.5-2.7-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4 3 5.5l7 7z"/><path d="M12 8.5v6M9 11.5h6"/>',
  bless:'<path d="M12 2v10M8 6h8M3 13c1.5 5.5 5.5 8 9 8s7.5-2.5 9-8M3 4l2 2M21 4l-2 2"/>',
  dizzy:'<path d="M12 12a1.5 1.5 0 1 1 1.5 1.5A4 4 0 1 1 17 9.5 6.5 6.5 0 1 1 10.5 5 9 9 0 0 1 21 12"/>',
+ full:'<path d="M8 3H3v5M16 3h5v5M8 21H3v-5M16 21h5v-5"/>',
+ small:'<path d="M3 8h5V3M21 8h-5V3M3 16h5v5M21 16h-5v5"/>',
  eye:'<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'};
 const I=(k,cls='')=>`<svg class="i ${cls}" viewBox="0 0 24 24">${IP[k]}</svg>`;
 const ROOMIC={fight:'sword',elite:'skull',treasure:'chest',camp:'fire',q:'q',event:'q',boss:'crown'};
@@ -546,17 +590,64 @@ function react(a,d,o,changed){
  if(!any&&!did&&!['hit','fx','next'].includes(a))P('tap');
 }
 
+/* ---------- full screen ---------- */
+const FS=(()=>{const D=document,E=D.documentElement,ask=E.requestFullscreen||E.webkitRequestFullscreen,quit=D.exitFullscreen||D.webkitExitFullscreen;
+ const on=()=>!!(D.fullscreenElement||D.webkitFullscreenElement);
+ /* opened from a Home Screen icon: there are no browser bars to hide */
+ const app=()=>!!navigator.standalone||matchMedia('(display-mode:standalone)').matches;
+ /* only touch Safari has standalone in navigator, and only it draws an X over the page */
+ const x=()=>on()&&'standalone' in navigator;
+ const help=()=>{g.ui={k:'full'};save();render()};
+ function toggle(){if(on())return quit.call(D);if(!ask)return help();
+  try{const p=ask.call(E);if(p&&p.catch)p.catch(help)}catch(e){help()}}
+ return{on,app,x,toggle}})();
+const fullBtn=()=>FS.app()&&!FS.on()?'':`<button data-a="full" aria-label="${FS.on()?'יציאה ממסך מלא':'מסך מלא'}" title="${FS.on()?'יציאה ממסך מלא':'מסך מלא'}">${I(FS.on()?'small':'full')}</button>`;
+
+/* ---------- fit ---------- */
+/* Every hero and enemy must be on screen at once. FITS goes from roomy to tiny: [card style, zoom, most cards on top of each other],
+   and fitField() takes the first one where nothing sticks out. */
+const FITS=[[0,1],[1,1],[2,1],[2,.92],[2,.84],[2,.76],[2,.68],[2,.6],[2,.5],[2,.4]].flatMap(([d,z])=>[2,3,1,4,5].map(r=>[d,z,r]));
+const ROWS=5; // how many entries of FITS share one card size
+let lastFit={key:'',i:0,own:[]};
+function fitField(){const F=app.querySelector('.field');if(!F)return;
+ const sides=[...F.querySelectorAll('.side')],cols=[...F.querySelectorAll('.stack')],N=cols.map(c=>c.querySelectorAll('.card').length);
+ sides.forEach(s=>{s.classList.remove('d1','d2');s.style.flexGrow=''});cols.forEach(c=>{c.style.cssText='';c.parentNode.style.flexGrow=''});
+ if(matchMedia('(max-width:760px)').matches)return;
+ const inside=s=>cols.filter(c=>s.contains(c));
+ const size=(s,[d,z])=>{s.classList.toggle('d1',d===1);s.classList.toggle('d2',d===2);inside(s).forEach(c=>c.style.zoom=z)};
+ const set=f=>{const n=N.map(k=>Math.ceil(k/f[2])),all=n.reduce((a,b)=>a+b,0),w=n.map(k=>k||(all>3?.5:1));
+  cols.forEach((c,k)=>{c.style.setProperty('--n',n[k]||1);c.parentNode.style.flexGrow=w[k]});
+  sides.forEach(s=>{s.style.flexGrow=inside(s).reduce((a,c)=>a+w[cols.indexOf(c)],0);size(s,f)})};
+ const over=e=>e.scrollWidth>e.clientWidth+1;
+ const fits=s=>inside(s).every(c=>c.scrollHeight<=c.clientHeight+1&&!over(c)&&[...c.querySelectorAll('.card,.tools,.tools button,.nm')].every(e=>!over(e)));
+ /* within a fight the cards only get smaller, so they don't jump back and forth between taps */
+ const key=[g.fight.seed,innerWidth,innerHeight,FS.on(),g.rot,N].join(),same=lastFit.key===key;
+ let i=same?lastFit.i:0;
+ for(;i<FITS.length-1;i++){set(FITS[i]);if(sides.every(fits))break}
+ set(FITS[i]);
+ /* the side with fewer cards may have room for bigger ones */
+ const own=sides.map((s,k)=>{const end=Math.floor(i/ROWS);let j=same?Math.min(lastFit.own[k],end):0;
+  for(;j<end;j++){size(s,FITS[j*ROWS]);if(fits(s))break}
+  size(s,FITS[j*ROWS]);return j});
+ lastFit={key,i,own}}
+/* the same for the window on top: wider and tighter first, then a little smaller. Long texts may still scroll. */
+function fitSheet(){const s=app.querySelector('.ov .sheet');if(!s)return;
+ const over=()=>s.scrollHeight>s.clientHeight+1;s.classList.remove('tight');s.style.zoom='';
+ if(!over())return;s.classList.add('tight');
+ for(const z of [.92,.84,.76]){if(!over())return;s.style.zoom=z}}
+function fit(){fitField();fitSheet()}
+
 /* ---------- render ---------- */
 const app=document.getElementById('app');
 function top(title,sub,extra=''){return `<div class="top"><h2>${title}${sub?` <span class="sub">${sub}</span>`:''}</h2>${extra}
  <button data-a="undo" aria-label="ביטול" ${hist.length?'':'disabled'}>${I('undo')}</button>
- ${sndBtn()}
+ ${sndBtn()}${fullBtn()}
  <button data-a="rot" aria-label="סיבוב המסך">${I('rot')}</button>
  <button data-a="menu" aria-label="משחק חדש">${I('x')}</button></div>`}
 function heroChip(h,i){return `<button class="chip" style="--c:${h.c}" data-a="pad" data-t="h" data-id="${i}">${heroSvg(h.cls,h.c)}<b>${h.hp}</b><span class="sub">/ ${h.max}</span>${h.hp<=0?'<span class="sub">Zzz</span>':''}</button>`}
 const sndBtn=()=>`<button data-a="snd" aria-label="צלילים">${I(Snd.set.m||Snd.set.s?'sound':'mute')}</button>`;
 function render(){
- app.className=g.rot?'rot':'';let o='';const BG=g.heroes.length&&['map','fight','room'].includes(g.screen)&&DUNGEONS[g.dungeon].bg;app.style.background=BG?`linear-gradient(#140f1ab3,#140f1ae6),url(${BG}) center/cover`:'';
+ app.className=(g.rot?'rot':'')+(FS.x()?' fsx':'');let o='';const BG=g.heroes.length&&['map','fight','room'].includes(g.screen)&&DUNGEONS[g.dungeon].bg;app.style.background=BG?`linear-gradient(#140f1ab3,#140f1ae6),url(${BG}) center/cover`:'';
  if(g.screen==='setup')o=renderSetup();
  else if(g.screen==='map'){const D=DUNGEONS[g.dungeon];o=top(D.n,`מבוך ${g.dungeon+1} מתוך 3`)+`<div class="map ${D.bg?'bg':''}" style="--m1:${D.m[0]};--m2:${D.m[1]};${D.bg?`background:linear-gradient(#0000004d,#0000008c),url(${D.bg}) center/cover`:''}">${mapSvg()}</div><div class="strip">${g.heroes.map(heroChip).join('')}</div>`}
  else if(g.screen==='room')o=renderRoom();
@@ -564,10 +655,11 @@ function render(){
  else if(g.screen==='end')o=`<div class="room"><div class="sheet"><div class="bigic">${I('crown')}</div><h1>ניצחון!</h1><p>אמבר הדרקון הובס והגיבורים חוזרים הביתה עם האוצר.</p><button class="go" data-a="new">משחק חדש</button></div></div>`;
  o+=renderOverlay();
  app.innerHTML=o;
+ fit();
  Snd.music(track());
 }
 function renderSetup(){const s=g.setup;
- return `<div class="setup"><div class="top"><h1>לוח המבוך</h1>${sndBtn()}<button data-a="rot" aria-label="סיבוב המסך">${I('rot')}</button></div>
+ return `<div class="setup"><div class="top"><h1>לוח המבוך</h1>${sndBtn()}${fullBtn()}<button data-a="rot" aria-label="סיבוב המסך">${I('rot')}</button></div>
  <h3>כמה גיבורים?</h3><div class="counts">${[1,2,3,4].map(n=>`<button class="${s.n===n?'on':''}" data-a="cnt" data-n="${n}">${n}</button>`).join('')}</div>
  <h3>מי משחק את האויבים?</h3><div class="counts who">${[[0,'hand','הורה','ההורה בוחר בסוד את מי תוקפים'],[1,'dice','בלי הורה','הטאבלט בוחר את מי תוקפים']].map(([v,ic,t,x])=>`<button class="${(s.solo?1:0)===v?'on':''}" data-a="solo" data-v="${v}" aria-pressed="${(s.solo?1:0)===v}">${I(ic)}<span><b>${t}</b><small>${x}</small></span></button>`).join('')}</div>
  <div class="seats">${Array.from({length:s.n},(_,i)=>`<div class="seat" style="--c:${COLORS[i]}">${heroSvg(s.cls[i],COLORS[i])}<h3 style="text-align:center">${CLASSES[s.cls[i]].n} · ${CLASSES[s.cls[i]].hp} ${I('heart')}</h3>
@@ -599,7 +691,7 @@ const TIPS={
   ['x','הסרה','מוציא את האויב מהקרב. טעיתם? לוחצים על ביטול למעלה.']]};
 const tipOpen=(t,id)=>g.ui&&g.ui.k==='tip'&&g.ui.t===t&&g.ui.id===String(id);
 const askBtn=(t,id)=>`<button class="ask ${tipOpen(t,id)?'on':''}" data-a="tip" data-t="${t}" data-id="${id}" aria-expanded="${!!tipOpen(t,id)}" aria-label="מה הכפתורים עושים?" title="מה הכפתורים עושים?">${I('q')}</button>`;
-const tipList=(t,id)=>tipOpen(t,id)?`<ul class="tip">${(t==='h'?['sp','su'].map((s,k)=>{const c=g.heroes[id].cls,[n,w,d]=SKILLS[c].s[k+1];return[POW[c][s],`${n} (${w}, ${WHEN[w]})`,d]}):[]).concat(TIPS[t]).map(([ic,n,d])=>`<li>${I(ic)}<span><b>${n}:</b> ${d}</span></li>`).join('')}</ul>`:'';
+const tipList=(t,id)=>`<ul class="tip">${(t==='h'?['sp','su'].map((s,k)=>{const c=g.heroes[id].cls,[n,w,d]=SKILLS[c].s[k+1];return[POW[c][s],`${n} (${w}, ${WHEN[w]})`,d]}):[]).concat(TIPS[t]).map(([ic,n,d])=>`<li>${I(ic)}<span><b>${n}:</b> ${d}</span></li>`).join('')}</ul>`;
 function enemyCard(e){const E=EN[e.type],f=g.fight;
  return `<div class="card ${e.hp<=0?'dead':''}">${creature(e.type)}
  <div class="nm"><span>${E.n}</span><span class="tags"><span class="wk" title="חולשה">${I(E.w)}${weakTag(e)}</span>${e.dizzy?`<span class="diz" title="מסוחרר: המכה הבאה +3">${I('dizzy')}&lrm;+3</span>`:''}${e.frozen?`<span class="frz" title="קפוא: מדלג על הפעולה הבאה">${I('snow')}</span>`:''}${e.angry?`<span class="ang">${I('fire')}</span>`:''}${e.shield?`<span class="shd">${I('shield')}${e.shield}</span>`:''}</span></div>
@@ -607,7 +699,7 @@ function enemyCard(e){const E=EN[e.type],f=g.fight;
  <div class="bar"><i style="width:${100*e.hp/e.max}%"></i></div>
  ${e.hp>0?`<button class="intent ${e.int?e.int.k:''} ${e.frozen?'frozen':''} ${f.phase===0&&!e.int?'blink':''}" data-a="${e.int?'info':!g.solo?'ipad':f.phase===0?'roll':'none'}" data-s="int" data-id="${e.id}">${chip(e.int)}${e.int?I('q','qm'):''}</button>
  ${e.int2?`<button class="intent ${e.int2.k} ${e.frozen?'frozen':''}" data-a="info" data-s="int2" data-id="${e.id}">${chip(e.int2)}${I('q','qm')}</button>`:''}
- <div class="tools"><button data-a="erow" data-id="${e.id}" aria-label="החלפת שורה" title="החלפת שורה">${I('move')}</button><button data-a="angry" data-id="${e.id}" class="${e.angry?'on':''}" aria-label="כועס" title="כועס">${I('fire')}</button><button data-a="del" data-id="${e.id}" aria-label="הסרה" title="הסרה">${I('x')}</button>${askBtn('e',e.id)}</div>${tipList('e',e.id)}`:''}</div>`}
+ <div class="tools"><button data-a="erow" data-id="${e.id}" aria-label="החלפת שורה" title="החלפת שורה">${I('move')}</button><button data-a="angry" data-id="${e.id}" class="${e.angry?'on':''}" aria-label="כועס" title="כועס">${I('fire')}</button><button data-a="del" data-id="${e.id}" aria-label="הסרה" title="הסרה">${I('x')}</button>${askBtn('e',e.id)}</div>`:''}</div>`}
 function heroCard(h,i){const ko=h.hp<=0,cleric=g.heroes.some(x=>x.cls==='healer'&&x.hp>0);
  return `<div class="card hero ${ko?'ko':''}" data-a="hero" data-id="${i}" style="--c:${h.c}">${heroSvg(h.cls,h.c)}${ko?'<span class="zz">Zzz</span>':''}
  <div class="nm"><span>${CLASSES[h.cls].n}</span><span class="tags">${h.poison?`<span class="psn">${I('drop')}${h.poison}</span>`:''}${taunter()===h?`<span class="ang" title="כל האויבים תוקפים אותו">${I('taunt')}</span>`:''}${h.stuck?`<span class="stk">${I('web')}</span>`:''}${h.shield+(h.tsh||0)?`<span class="shd">${I('shield')}${h.shield+(h.tsh||0)}</span>`:''}</span></div>
@@ -615,10 +707,10 @@ function heroCard(h,i){const ko=h.hp<=0,cleric=g.heroes.some(x=>x.cls==='healer'
  <div class="bar"><i style="width:${100*h.hp/h.max}%"></i></div>
  ${ko?'':`<div class="tools pow">${['sp','su'].map((s,k)=>{const used=h[s+'Used'],n=SKILLS[h.cls].s[k+1][0];return `<button class="${s} ${used?'used':''}" data-a="ab" data-id="${i}" data-s="${s}" aria-label="${n}${used?' (כבר השתמשו)':''}">${I(POW[h.cls][s])}<span>${n}</span></button>`}).join('')}</div>`}
  <div class="tools">${ko?`<button class="go" data-a="up" data-id="${i}" data-v="4">${I('hand')} הקם +4</button>${cleric?`<button class="go" data-a="up" data-id="${i}" data-v="6">כוהן +6</button>`:''}`
- :`<button data-a="hrow" data-id="${i}" aria-label="החלפת שורה" title="החלפת שורה" ${h.stuck?'disabled':''}>${I('move')}</button><button data-a="pad" data-t="h" data-id="${i}" data-m="shd" aria-label="מגן" title="מגן">${I('shield')}</button><button data-a="psn" data-id="${i}" class="${h.poison?'on':''}" aria-label="רעל" title="רעל">${I('drop')}</button><button data-a="stk" data-id="${i}" class="${h.stuck?'on':''}" aria-label="תקוע" title="תקוע">${I('web')}</button>${askBtn('h',i)}`}</div>${ko?'':tipList('h',i)}</div>`}
+ :`<button data-a="hrow" data-id="${i}" aria-label="החלפת שורה" title="החלפת שורה" ${h.stuck?'disabled':''}>${I('move')}</button><button data-a="pad" data-t="h" data-id="${i}" data-m="shd" aria-label="מגן" title="מגן">${I('shield')}</button><button data-a="psn" data-id="${i}" class="${h.poison?'on':''}" aria-label="רעל" title="רעל">${I('drop')}</button><button data-a="stk" data-id="${i}" class="${h.stuck?'on':''}" aria-label="תקוע" title="תקוע">${I('web')}</button>${askBtn('h',i)}`}</div></div>`}
 function renderFight(){const f=g.fight,D=DUNGEONS[g.dungeon];
  const P=[['eye','כוונות'],['hand','תור הגיבורים'],['sword','תור האויבים']];
- const col=(arr,fn,lab,ic)=>`<div class="col"><h3>${I(ic)}${lab}</h3>${arr.length?arr.join(''):`<div class="empty">ריק</div>`}</div>`;
+ const col=(arr,fn,lab,ic)=>`<div class="col"><h3>${I(ic)}${lab}</h3><div class="stack">${arr.length?arr.join(''):`<div class="empty">ריק</div>`}</div></div>`;
  const hb=g.heroes.map((h,i)=>[h,i]),hf=hb.filter(x=>x[0].row==='front').map(x=>heroCard(...x)),hk=hb.filter(x=>x[0].row!=='front').map(x=>heroCard(...x));
  const ef=f.enemies.filter(e=>e.row==='front').map(enemyCard),ek=f.enemies.filter(e=>e.row!=='front').map(enemyCard);
  const extra=`<span class="round">סיבוב ${f.round}</span>${f.lost?`<span class="ph on" style="background:var(--red);color:#fff">זמן אבוד: האויבים פותחים בסיבוב חינם</span>`:''}<div class="phases">${P.map((p,k)=>`<span class="ph ${f.phase===k?'on':''}">${I(p[0])}${p[1]}</span>`).join('')}</div>
@@ -683,6 +775,8 @@ function renderOverlay(){const u=g.ui,f=g.fight;
   <ul class="why skills">${S.s.map(([n,k,d],i)=>`<li><div><b>${n}</b> <small>${k} · ${WHEN[k]}</small><br>${d}</div>${i?`<button class="play" data-a="play" data-s="${i===1?'sp':'su'}-${h.cls}" aria-label="השמעת ${n}">${I('sound')}</button>`:''}</li>`).join('')}</ul>
   <div class="row2"><button class="go" data-a="close">הבנתי</button></div></div></div>`}
  if(u.k==='ab')return f?powerSheet(u):'';
+ if(u.k==='tip')return f?`<div class="ov" data-a="close"><div class="sheet" data-stop="1"><h2>מה הכפתורים עושים?</h2>${tipList(u.t,u.id)}<div class="row2"><button class="go" data-a="close">הבנתי</button></div></div></div>`:'';
+ if(u.k==='full')return `<div class="ov" data-a="close"><div class="sheet" data-stop="1"><h2>מסך מלא</h2><p>הדפדפן הזה לא פותח מסך מלא מכאן. אפשר להוסיף את הלוח למסך הבית:</p><ol class="steps"><li>לוחצים על כפתור השיתוף של הדפדפן.</li><li>בוחרים ״הוספה למסך הבית״.</li><li>פותחים את הלוח מהסמל החדש.</li></ol><p>המשחק השמור לא עובר לשם, אז כדאי לעשות את זה לפני שמתחילים משחק חדש.</p><div class="row2"><button class="go" data-a="close">הבנתי</button></div></div></div>`;
  if(u.k==='info'){const e=f&&f.enemies.find(x=>x.id===u.id),n=e&&e[u.s];if(!n)return '';const hits=n.k==='atk'||n.k==='aoe',now=hits?legalTargets(n):[];
   return `<div class="ov" data-a="close"><div class="sheet" data-stop="1"><div class="big" style="width:100px;height:100px">${creature(e.type)}</div><h2>${EN[e.type].n}: ${n.t||KIND[n.k]}</h2>
   ${whyList(n)}${hits?`<div class="now"><span>${n.k==='aoe'?'עכשיו ייפגעו:':'עכשיו יכולים להיפגע:'}</span>${now.map(h=>heroSvg(h.cls,h.c)).join('')||'<b>אף אחד</b>'}</div>`:''}
@@ -724,6 +818,7 @@ document.addEventListener('click',ev=>{
  queueMicrotask(()=>{try{react(a,d,JSON.parse(before),before!==JSON.stringify(g))}catch(e){console.warn('sound',e)}});
  switch(a){
   case 'undo':return undo();
+  case 'full':return FS.toggle();
   case 'rot':return act(()=>g.rot=!g.rot);
   case 'menu':return act(()=>g.ui={k:'menu'});
   case 'close':g.ui=null;save();return render();
@@ -749,7 +844,7 @@ document.addEventListener('click',ev=>{
   case 'info':g.ui={k:'info',id:d.id,s:d.s};save();return render();
   case 'hero':if(ev.target.closest('.tools,.tip'))return; // a near miss on a button is not a tap on the card
    g.ui={k:'hero',id:+d.id};save();return render();
-  case 'tip':g.ui=tipOpen(d.t,d.id)?null:{k:'tip',t:d.t,id:d.id};save();render();return document.querySelector('.tip')?.scrollIntoView({block:'nearest'});
+  case 'tip':g.ui=tipOpen(d.t,d.id)?null:{k:'tip',t:d.t,id:d.id};save();return render();
   case 'ab':g.ui={k:'ab',id:+d.id,s:d.s,tg:[]};save();return render();
   case 'abt':{const u=g.ui,i=u.tg.indexOf(d.id);if(POW[g.heroes[u.id].cls][u.s]!=='ball')u.tg=[d.id];else if(i>=0)u.tg.splice(i,1);else if(u.tg.length<3)u.tg.push(d.id);save();return render()}
   case 'abback':g.ui.tg=[];save();return render();
@@ -787,6 +882,12 @@ document.addEventListener('click',ev=>{
   case 'won':return act(()=>{g.heroes.forEach(h=>{if(h.hp<=0)h.hp=Math.min(h.max,3);h.poison=0;h.stuck=0});if(g.fight.kind==='boss'){if(g.dungeon<2){g.dungeon++;g.heroes.forEach(h=>h.suUsed=0);g.wipes=0;g.snack=0;g.map=makeMap(Date.now()>>>0);g.pos=-1;g.cur=null;toMap()}else{g.fight=null;g.screen='end'}}else toMap()});
  }
 });
+
+/* anything that changes the space or the size of the content: turning the iPad, full screen, late fonts and pictures */
+addEventListener('resize',()=>fit());
+['fullscreenchange','webkitfullscreenchange'].forEach(n=>document.addEventListener(n,()=>render()));
+app.addEventListener('load',()=>fitSheet(),true);
+if(document.fonts)document.fonts.ready.then(()=>fit());
 
 function start(data){
  let s=data&&data.screen?data:null;
