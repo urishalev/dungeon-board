@@ -436,11 +436,13 @@ function mapSvg(){
 
 /* ---------- fights ---------- */
 let uid=Date.now()%100000;
-/* elites and bosses have per: extra HP for each hero */
-function mkEnemy(type,row,hp){const E=EN[type];hp=hp||E.hp+(E.per||0)*g.heroes.length;return{id:'e'+(uid++),type,hp,max:hp,shield:0,row,int:null,int2:null,angry:0}}
+/* A bigger team makes every enemy tougher: each hero after the second adds 25% HP, and with 3 or 4 heroes every attack does 2 more */
+const bigTeam=()=>Math.max(0,g.heroes.length-2),HARDER=2;
+/* elites and bosses have per: extra HP for each hero. hp: an exact number instead, for a split Slime */
+function mkEnemy(type,row,hp){const E=EN[type];hp=hp||Math.round((E.hp+(E.per||0)*g.heroes.length)*(1+.25*bigTeam()));return{id:'e'+(uid++),type,hp,max:hp,shield:0,row,int:null,int2:null,angry:0}}
 function startFight(kind){
  const D=DUNGEONS[g.dungeon],h=g.heroes.length,r=rnd(Date.now()),list=[];
- if(kind==='boss'){const B=EN[D.boss];list.push(mkEnemy(D.boss,'front',B.hp+B.per*h+5*(g.snack||0)))}
+ if(kind==='boss'){const B=mkEnemy(D.boss,'front');B.hp=B.max+=5*(g.snack||0);list.push(B)}
  else if(kind==='elite'){list.push(mkEnemy(D.elite,'front'));for(let k=1;k<h;k++)list.push(mkEnemy(pick(r,D.min),'back'))}
  else{for(let k=0;k<h;k++)list.push(mkEnemy(pick(r,D.reg),'front'));list.push(mkEnemy(pick(r,D.min),'back'))}
  g.fight={kind,round:1,phase:0,enemies:list,queue:[],deck:{},wipe:false,won:false,lost:g.lostTime?1:0,hurt:{},seed:Date.now()%1e6};
@@ -467,8 +469,10 @@ function rollIntents(){const f=g.fight,by={};alive().forEach(e=>(by[e.type]=by[e
 function heroDmg(h,v){const t=Math.min(h.tsh||0,v);h.tsh=(h.tsh||0)-t;v-=t;const s=Math.min(h.shield,v);h.shield-=s;h.hp=Math.max(0,h.hp-(v-s))}
 /* pierce: Wizard's Spark, magic ignores enemy Shield (the Shield itself stays) */
 function enemyDmg(e,v,pierce){const s=pierce?0:Math.min(e.shield,v);e.shield-=s;e.hp=Math.max(0,e.hp-(v-s));if(EN[e.type].kind==='boss'&&e.hp>0&&e.hp<=e.max/2)e.angry=1}
-/* an intent as it will really happen: a dazzled enemy's attacks do 2 less */
-const seen=(e,n)=>e.daz&&n&&n.v>0&&(n.k==='atk'||n.k==='aoe')?{...n,v:Math.max(0,n.v-2),daz:1}:n;
+/* an intent as it will really happen: a big team gets hit harder, and a dazzled enemy's attacks do 2 less.
+   A number the parent typed in (no ix) is already final, except for dazzle */
+const seen=(e,n)=>{if(!n||!(n.v>0)||n.k!=='atk'&&n.k!=='aoe')return n;
+ const v=n.v+(n.ix!=null&&bigTeam()?HARDER:0);return e.daz?{...n,v:Math.max(0,v-2),daz:1}:{...n,v}};
 function checkEnd(){const f=g.fight;if(!f)return;if(f.enemies.length&&!alive().length)f.won=true;if(g.heroes.every(h=>h.hp<=0))f.wipe=true}
 function qHead(){const f=g.fight;if(!f.queue.length)return null;const [id,sl]=f.queue[0],e=f.enemies.find(x=>x.id===id);return e?{e,n:seen(e,e[sl])}:null}
 function advanceQueue(){const f=g.fight;
@@ -513,8 +517,8 @@ function buy(k){const h=g.heroes[g.room.who||0],t=g.dungeon+1,G=GOODS.find(x=>x[
 const BAG=3,bagOf=h=>h.bag||[],goods=k=>GOODS.find(x=>x[0]===k);
 const itName=([k,t])=>`${goods(k)[3][t-1]} ${TIER[t]}`,itText=([k,t])=>goods(k)[4][t-1];
 const isAtk=k=>k==='bolt'||k==='fire',SCROLL={bolt:[0,4,7,10],fire:[0,2,4,6]};
-/* did: the hero's attack move this turn, spent on an attack ('atk') or on a scroll or potion ('item') */
-const didText=h=>h.did==='atk'?'כבר תקף בתור הזה':h.did?'כבר השתמש במגילה או בשיקוי בתור הזה':'';
+/* did: the hero's one action this turn, spent on an attack ('atk'), a Special or Super ('pow') or a scroll or potion ('item') */
+const didText=h=>h.did==='atk'?'כבר תקף בתור הזה':h.did==='pow'?'כבר השתמש בכוח בתור הזה':h.did?'כבר השתמש במגילה או בשיקוי בתור הזה':'';
 const inFight=()=>!!g.fight&&g.screen==='fight';
 /* why this hero can't use this item now, or ''. el is the Super Potion */
 function noUse(h,k){
@@ -621,7 +625,7 @@ function powHit(h,e,base,v=total(h,e,base)){e.dizzy=0;enemyDmg(e,v,h.cls==='wiza
 function swing(d){const u=g.ui,h=g.heroes[u.by],e=g.fight.enemies.find(x=>x.id===u.id),w=WPN[h.wp||0];
  powHit(h,e,0,total(h,e,d.v==='steady'?w[2]:+d.v)+(u.cheer?1:0));h.did='atk';g.ui=null;checkEnd()}
 /* a tap that carries out the open power; d holds what was chosen */
-function usePower(d){const u=g.ui,h=g.heroes[u.id],p=POW[h.cls][u.s],f=g.fight,foe=id=>f.enemies.find(e=>e.id===id);
+function usePower(d){const u=g.ui,h=g.heroes[u.id];if(h.did&&!u.second)return;const p=POW[h.cls][u.s],f=g.fight,foe=id=>f.enemies.find(e=>e.id===id);
  const wild=+d.v,base=d.v==='steady'?WPN[h.wp||0][2]:wild;let more=null;
  if(p==='bash'){const e=foe(u.tg[0]);powHit(h,e,base);if(e.hp>0)e.dizzy=1}
  else if(p==='twice'){const e=foe(u.tg[0]);powHit(h,e,base,arrow(u,h,e,base));if(!u.second&&alive().length)more={k:'ab',id:u.id,s:u.s,tg:[],second:1,first:e.id}}
@@ -633,7 +637,7 @@ function usePower(d){const u=g.ui,h=g.heroes[u.id],p=POW[h.cls][u.s],f=g.fight,f
  else if(p==='light'&&d.m==='str')g.heroes[+d.i].strong=1;
  else if(p==='light')standing().filter(x=>d.row?x.row===d.row:x===g.heroes[+d.i]).forEach(x=>x.hp=Math.min(x.max,x.hp+(d.row?3:5)));
  else if(p==='bless')g.heroes.forEach(x=>x.hp=Math.min(x.max,x.hp+6));
- h[u.s+'Used']=1;g.ui=more;checkEnd()}
+ h[u.s+'Used']=1;h.did='pow';g.ui=more;checkEnd()}
 
 /* ---------- sound ---------- */
 /* Music is audio/music-<name>.mp3 and all effects are in audio/effects.json. Each music file repeats its own edges for half a second
@@ -843,7 +847,7 @@ const SKILLS={
 const WHEN={'קבוע':'עובד תמיד','מיוחד':'פעם אחת בכל קרב','כוח־על':'פעם אחת בכל מבוך'};
 /* the buttons under a card, explained: [icon, name, what it does] */
 const TIPS={
- h:[['bag','התיק','המגילות והשיקויים של הגיבור. להשתמש באחד מהם נחשב כמו לתקוף: בכל תור או זה או זה.'],
+ h:[['bag','התיק','המגילות והשיקויים של הגיבור. בכל תור עושים פעולה אחת: לתקוף, להשתמש בכוח, או להשתמש במגילה או בשיקוי.'],
   ['move','החלפת שורה','מעביר את הגיבור בין החזית לאחור. מותר פעם אחת בכל תור.'],
   ['shield','מגן','מוסיף מגן, שסופג נזק לפני החיים.'],
   ['drop','רעל','מסמן שהגיבור מורעל. הטאבלט מוריד לו 1 חיים בסוף כל סיבוב, 2 סיבובים. לחיצה נוספת מנקה את הרעל.'],
@@ -894,6 +898,7 @@ function powerSheet(u){const h=g.heroes[u.id],f=g.fight,p=POW[h.cls][u.s],[name,
  if(u.s==='su'&&h.suWait)body='<p><b>הכוח חזר!</b> שתיתם שיקוי בתור הזה, אז אפשר להשתמש בו מהתור הבא.</p>';
  else if(h[u.s+'Used']&&!u.second)body=`<p><b>כבר השתמשו.</b> ${u.s==='sp'?'חוזר בקרב הבא.':'חוזר במבוך הבא, או עם '+ELIXIR.n+' מהסוחר.'}</p>${u.s==='su'&&h.el?`<div class="row2"><button class="go" data-a="drink" ${noUse(h,'el')?'disabled':''} style="font-size:22px;min-width:220px">${I('bolt')} שותים ${ELIXIR.n}</button></div><p>${noUse(h,'el')||'זה במקום לתקוף בתור הזה. הכוח חוזר לתור הבא.'}</p>`:''}<div class="row2"><button data-a="abundo">${I('undo')} טעות, להחזיר</button></div>`;
  else if(f.phase!==1)body='<p><b>אפשר להשתמש רק בתור הגיבורים.</b></p>';
+ else if(h.did&&!u.second)body=`<p><b>${didText(h)}.</b><br>כל גיבור עושה פעולה אחת בתור: לתקוף, להשתמש בכוח, או להשתמש במגילה או בשיקוי.</p>`;
  else if(far)body='<p><b>האביר צריך לעבור קודם לחזית.</b></p>';
  else if(one&&!u.tg.length)body=`<h3>${u.second?'יריה שנייה: ':p==='twice'?'יריה ראשונה: ':''}במי פוגעים?</h3><div class="targets foe">${foes.map(foeBtn).join('')}</div>`;
  else if(one){const e=f.enemies.find(x=>x.id===u.tg[0]),n=v=>'&lrm;−'+arrow(u,h,e,v,1);
@@ -1070,7 +1075,7 @@ document.addEventListener('click',ev=>{
   case 'found':return act(()=>g.fight.found.shift());
   case 'drink':return act(()=>drinkEl(g.heroes[g.ui.id]));
   case 'abdie':case 'abgo':case 'abheal':return act(()=>usePower(d));
-  case 'abundo':return act(()=>{const u=g.ui;g.heroes[u.id][u.s+'Used']=0;u.tg=[]});
+  case 'abundo':return act(()=>{const u=g.ui;const h=g.heroes[u.id];h[u.s+'Used']=0;if(h.did==='pow')h.did=0;u.tg=[]});
   case 'why':g.ui=g.ui&&g.ui.k==='why'?null:{k:'why'};save();return render();
   case 'ipad':return act(()=>g.ui={k:'ipad',id:d.id});
   case 'imode':return act(()=>g.ui.m=d.m);
