@@ -398,19 +398,26 @@ function makeMap(seed){
  for(let s=0;s<7;s++){const row=[];for(let i=0;i<counts[s];i++){let t;
   if(s===0)t='fight';else if(s===5)t='camp';
   else if(s===3)t=i===0?'treasure':pick(r,['fight','q']);
-  else if(s===4)t=i===1?'elite':pick(r,['fight','q']);
-  else if(s===2)t=pick(r,['fight','q','elite']);
+  else if(s===4)t=i===1?'elite':pick(r,['fight','fight','fight','q']);
+  else if(s===2)t=pick(r,['fight','fight','elite']);
   else t=pick(r,['fight','fight','q']);
   row.push({t,e:[],y:(r()-.5)*40})}steps.push(row)}
  for(let s=0;s<6;s++){const a=steps[s],b=steps[s+1],n1=a.length,n2=b.length;
   a.forEach((nd,i)=>{const j=Math.round(i*(n2-1)/Math.max(1,n1-1));nd.e.push(j);const k=j+(r()<.5?-1:1);if(r()<.5&&k>=0&&k<n2&&!nd.e.includes(k))nd.e.push(k)});
   b.forEach((_,j)=>{if(!a.some(nd=>nd.e.includes(j))){const i=Math.round(j*(n1-1)/Math.max(1,n2-1));a[i].e.push(j)}})}
  steps[6].forEach(nd=>nd.e=[0]);steps.push([{t:'boss',e:[],y:0}]);
- return addShops({steps,visited:[]});
+ return spaceFights(addShops({steps,visited:[]}));
 }
 /* Two merchant points in every dungeon: halfway, and between the campfire and the boss. Every path can reach both.
    from: only steps the heroes have not reached yet, for a game saved before there were merchants */
 function addShops(m,from=0){[3,6].filter(s=>s>=from).forEach(s=>{m.steps[s][1].t='shop';m.steps[s-1].forEach(nd=>{if(!nd.e.includes(1))nd.e.push(1)})});return m}
+/* No two regular fights in a row, on any path: a fight that can be reached straight from another fight becomes a "?".
+   from: only steps the heroes have not reached yet, for a game saved before this rule. wasFight: the room they are in turned out to be a fight */
+function spaceFights(m,from=1,wasFight=false){for(let s=Math.max(1,from);s<7;s++)m.steps[s].forEach((nd,i)=>{
+ if(nd.t==='fight'&&m.steps[s-1].some((p,k)=>p.e.includes(i)&&(p.t==='fight'||wasFight&&s===from&&k===g.cur)))nd.t='q'});return m}
+/* A "?" may hide a surprise fight only if the room before it was not a fight and no room right after it is one */
+function canAmbush(s,i){const m=g.map,v=m.visited[m.visited.length-2],p=v&&m.steps[v[0]][v[1]];
+ return !(p&&(p.r||p.t)==='fight')&&!m.steps[s][i].e.some(j=>m.steps[s+1][j].t==='fight')}
 function reachable(){const m=g.map;if(g.pos<0)return m.steps[0].map((_,i)=>i);const s=g.pos,i=g.cur;return s+1<m.steps.length?m.steps[s][i].e:[]}
 function mapSvg(){
  const m=g.map,W=1000,H=520,xs=s=>930-s*(860/7),ys=(s,i)=>{const n=m.steps[s].length;return H/2+(i-(n-1)/2)*150+m.steps[s][i].y};
@@ -996,9 +1003,9 @@ function renderOverlay(){const u=g.ui,f=g.fight;
 
 /* ---------- events ---------- */
 function enterNode(i){const s=g.pos+1,nd=g.map.steps[s][i];g.pos=s;g.cur=i;g.map.visited.push([s,i]);
- let t=nd.t;if(t==='q'){const r=Math.random();nd.r=r<.5?'event':r<.75?'fight':'treasure';t=nd.r}
+ let t=nd.t;const amb=t==='q'&&canAmbush(s,i);if(t==='q'){const r=Math.random();nd.r=r<.5?'event':r<.75?(amb?'fight':'event'):'treasure';t=nd.r}
  if(t==='fight'||t==='elite'||t==='boss')startFight(t);
- else if(t==='event'){g.room={t:'event',ev:Math.floor(Math.random()*EVENTS.length)};g.screen='room';if(EVENTS[g.room.ev].shop){nd.r='shop';g.room={t:'shop'};return}
+ else if(t==='event'){const evs=EVENTS.map((_,k)=>k).filter(k=>amb||!EVENTS[k].fight);g.room={t:'event',ev:pick(Math.random,evs)};g.screen='room';if(EVENTS[g.room.ev].fight)nd.r='fight';if(EVENTS[g.room.ev].shop){nd.r='shop';g.room={t:'shop'};return}
   if(EVENTS[g.room.ev].riddle){let left=RIDDLES.map((_,k)=>k).filter(k=>!(g.asked||[]).includes(k));if(!left.length){left=RIDDLES.map((_,k)=>k);g.asked=[]}
    const rid=pick(Math.random,left),opt=[1,2,3];for(let k=2;k>0;k--){const j=Math.floor(Math.random()*(k+1));[opt[k],opt[j]]=[opt[j],opt[k]]}
    g.asked=[...(g.asked||[]),rid];Object.assign(g.room,{rid,opt,no:[],ok:0})}}
@@ -1107,6 +1114,8 @@ function start(data){
  g=s&&s.screen?s:fresh();
  /* a game saved before there was gold */
  if(g.heroes.some(h=>h.gold==null)){g.heroes.forEach(h=>{h.gold=h.gold||0;h.ar=h.ar||0});if(g.map)addShops(g.map,g.pos+1);if(g.room&&g.room.t==='event'&&EVENTS[g.room.ev].shop)g.room={t:'shop'}}
+ /* a game saved before fights were spaced out */
+ if(g.map){const at=g.pos>=0&&g.map.steps[g.pos][g.cur];spaceFights(g.map,g.pos+1,!!at&&(at.r==='fight'||!!g.fight&&g.fight.kind==='event'||!!g.room&&g.room.t==='event'&&!!EVENTS[g.room.ev].fight))}
  render();
 }
 start();
